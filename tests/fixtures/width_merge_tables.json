@@ -1,0 +1,172 @@
+{
+ "y01-rate-on-section-line": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Senior notes</td><td colspan=\"3\">4.25%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Due May 2031</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Due May 2041</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Senior notes | 4.25% |  |  |",
+   "| Due May 2031 |  | $ 1,250 | $ 1,250 |",
+   "| Due May 2041 |  | 900 | 900 |"
+  ]
+ },
+ "y02-life-on-section-line": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Buildings</td><td colspan=\"3\">25 – 30 years</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Cost</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Accumulated depreciation</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Buildings | 25 – 30 years |  |  |",
+   "| Cost |  | $ 1,250 | $ 1,250 |",
+   "| Accumulated depreciation |  | 900 | 900 |"
+  ]
+ },
+ "y03-ifrs-note-number": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Borrowings</td><td colspan=\"3\">10.1</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Bank loans</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Leases</td><td colspan=\"3\">12.3</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Current</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Borrowings | 10.1 |  |  |",
+   "| Bank loans |  | $ 1,250 | $ 1,250 |",
+   "| Leases | 12.3 |  |  |",
+   "| Current |  | 900 | 900 |"
+  ]
+ },
+ "y04-rates-two-sections": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Term loan</td><td colspan=\"3\">5.10%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Principal</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Senior notes</td><td colspan=\"3\">4.25%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Principal</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Term loan | 5.10% |  |  |",
+   "| Principal |  | $ 1,250 | $ 1,250 |",
+   "| Senior notes | 4.25% |  |  |",
+   "| Principal |  | 900 | 900 |"
+  ]
+ },
+ "y05-ownership-percent": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Joint venture A</td><td colspan=\"3\">50%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Share of profit</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Joint venture B</td><td colspan=\"3\">33.3%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Share of profit</td><td></td><td></td><td></td><td colspan=\"1\">90</td><td></td><td></td><td colspan=\"1\">80</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Joint venture A | 50% |  |  |",
+   "| Share of profit |  | $ 1,250 | $ 1,250 |",
+   "| Joint venture B | 33.3% |  |  |",
+   "| Share of profit |  | 90 | 80 |"
+  ]
+ },
+ "y06-rate-upper-heading": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"5\">As of December 31,</td></tr><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Senior notes</td><td colspan=\"3\">4.25%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Due May 2031</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Due May 2041</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | As of December 31, — 2025 | As of December 31, — 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Senior notes | 4.25% |  |  |",
+   "| Due May 2031 |  | $ 1,250 | $ 1,250 |",
+   "| Due May 2041 |  | 900 | 900 |"
+  ]
+ },
+ "y07-rate-only-with-one-amount": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Senior notes</td><td colspan=\"3\">4.25%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Due May 2031</td><td></td><td></td><td></td><td colspan=\"1\">1,250</td><td></td><td></td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Due May 2041</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Senior notes | 4.25% |  |  |",
+   "| Due May 2031 |  | 1,250 | 1,250 |",
+   "| Due May 2041 |  | 900 | 900 |"
+  ]
+ },
+ "y08-ownership-no-dollar": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Joint venture A</td><td colspan=\"3\">50%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Share of profit</td><td></td><td></td><td></td><td colspan=\"1\">1,250</td><td></td><td></td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Joint venture B</td><td colspan=\"3\">33.3%</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Share of profit</td><td></td><td></td><td></td><td colspan=\"1\">90</td><td></td><td></td><td colspan=\"1\">80</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Joint venture A | 50% |  |  |",
+   "| Share of profit |  | 1,250 | 1,250 |",
+   "| Joint venture B | 33.3% |  |  |",
+   "| Share of profit |  | 90 | 80 |"
+  ]
+ },
+ "y09-note-number-no-dollar": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Borrowings</td><td colspan=\"3\">10.1</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Bank loans</td><td></td><td></td><td></td><td colspan=\"1\">1,250</td><td></td><td></td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Leases</td><td colspan=\"3\">12.3</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Current</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Borrowings | 10.1 |  |  |",
+   "| Bank loans |  | 1,250 | 1,250 |",
+   "| Leases | 12.3 |  |  |",
+   "| Current |  | 900 | 900 |"
+  ]
+ },
+ "y10-rate-reaches-number-column": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Senior notes</td><td colspan=\"4\">4.25%</td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Due May 2031</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Due May 2041</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Senior notes | 4.25% |  |  |",
+   "| Due May 2031 |  | $ 1,250 | $ 1,250 |",
+   "| Due May 2041 |  | 900 | 900 |"
+  ]
+ },
+ "y11-life-no-dollar": {
+  "html": "<table><tr><td></td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Buildings</td><td colspan=\"3\">25 – 30 years</td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Cost</td><td></td><td></td><td></td><td colspan=\"1\">1,250</td><td></td><td></td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Accumulated depreciation</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Buildings | 25 – 30 years |  |  |",
+   "| Cost |  | 1,250 | 1,250 |",
+   "| Accumulated depreciation |  | 900 | 900 |"
+  ]
+ },
+ "y12-two-columns-over-three": {
+  "html": "<table><tr><td colspan=\"1\">Notes</td><td></td><td></td><td colspan=\"2\">2025</td><td></td><td colspan=\"2\">2024</td><td></td></tr><tr><td colspan=\"1\">Issued June 2020</td><td colspan=\"3\">2.50%</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Carrying amount</td><td></td><td></td><td></td><td colspan=\"1\">1,250</td><td></td><td></td><td colspan=\"1\">1,250</td><td></td></tr><tr><td colspan=\"1\">Fair value</td><td></td><td></td><td></td><td colspan=\"1\">1,100</td><td></td><td></td><td colspan=\"1\">1,050</td><td></td></tr><tr><td colspan=\"1\">Issued March 2022</td><td colspan=\"3\">3.75%</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td colspan=\"1\">Carrying amount</td><td></td><td></td><td></td><td colspan=\"1\">900</td><td></td><td></td><td colspan=\"1\">900</td><td></td></tr><tr><td colspan=\"1\">Fair value</td><td></td><td></td><td></td><td colspan=\"1\">800</td><td></td><td></td><td colspan=\"1\">790</td><td></td></tr></table>",
+  "markdown": [
+   "| Notes |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Issued June 2020 | 2.50% |  |  |",
+   "| Carrying amount |  | 1,250 | 1,250 |",
+   "| Fair value |  | 1,100 | 1,050 |",
+   "| Issued March 2022 | 3.75% |  |  |",
+   "| Carrying amount |  | 900 | 900 |",
+   "| Fair value |  | 800 | 790 |"
+  ]
+ },
+ "p4-linked-note": {
+  "html": "<table><tr><td>Item</td><td></td><td>2025</td><td>2024</td></tr><tr><td>Debt</td><td colspan=\"2\"><sup><a href=\"#note101\">(101)</a></sup></td><td>900</td></tr></table>",
+  "markdown": [
+   "| Item |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Debt | [(101)](#note101) |  | 900 |"
+  ]
+ },
+ "p4b-decimal-note": {
+  "html": "<table><tr><td>Item</td><td></td><td>2025</td><td>2024</td></tr><tr><td>Debt</td><td colspan=\"2\"><sup>(1.2)</sup></td><td>900</td></tr></table>",
+  "markdown": [
+   "| Item |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Debt | (1.2) |  | 900 |"
+  ]
+ },
+ "p4c-link-only": {
+  "html": "<table><tr><td>Item</td><td></td><td>2025</td><td>2024</td></tr><tr><td>Debt</td><td colspan=\"2\"><a href=\"#note101\">10.1</a></td><td>900</td></tr></table>",
+  "markdown": [
+   "| Item |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Debt | [10.1](#note101) |  | 900 |"
+  ]
+ },
+ "p1-usd": {
+  "html": "<table><tr><td>Item</td><td>2025</td><td></td><td></td><td>2024</td><td>2023</td></tr><tr><td>Par</td><td></td><td colspan=\"2\">USD 1,000</td><td>USD 900</td><td>USD 800</td></tr><tr><td>Issued</td><td>14</td><td></td><td>(1)</td><td>110</td><td>180</td></tr></table>",
+  "markdown": [
+   "| Item | 2025 |  | 2024 | 2023 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Par | USD 1,000 |  | USD 900 | USD 800 |",
+   "| Issued | 14 | (1) | 110 | 180 |"
+  ]
+ },
+ "p1b-rating": {
+  "html": "<table><tr><td>Item</td><td>2025</td><td></td><td></td><td>2024</td><td>2023</td></tr><tr><td>Rating</td><td></td><td colspan=\"2\">N/A</td><td>AAA</td><td>BB</td></tr><tr><td>Issued</td><td>14</td><td></td><td>(1)</td><td>110</td><td>180</td></tr></table>",
+  "markdown": [
+   "| Item | 2025 |  | 2024 | 2023 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Rating | N/A |  | AAA | BB |",
+   "| Issued | 14 | (1) | 110 | 180 |"
+  ]
+ }
+}

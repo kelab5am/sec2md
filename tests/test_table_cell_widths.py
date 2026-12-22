@@ -5,6 +5,9 @@ shows them over each other because one of the two cells is wide enough to reach 
 All tables here are made up.
 """
 
+import json
+from pathlib import Path
+
 import pytest
 from bs4 import BeautifulSoup
 
@@ -68,23 +71,22 @@ def test_a_period_label_that_starts_after_its_figure_still_heads_it():
     ]
 
 
-def test_figures_of_one_period_that_start_in_different_columns_share_its_heading():
+def test_figures_that_start_in_different_columns_stay_apart():
+    # Two rows start their amounts one column earlier than the others, over the end of 2022.
+    # That is how a rate or a face amount in a column of its own looks too, so it is no proof.
     lines = _lines(
         _row(1, (7, "Six Months Ended June 30")),
         _row(1, (2, "2023"), 2, (3, "2022")),
         _row((1, "Wages"), (1, "$"), (1, "3,180"), 2, (1, "$"), (2, "3,010")),
         _row((1, "Pensions"), 1, (1, "1,340"), 4, (1, "1,350")),
-        _row((1, "By function"), 7),
         _row((1, "Factories"), (1, "$"), (1, "6,460"), (1, "$"), (4, "6,350")),
-        _row((1, "Offices"), (1, "$"), (1, "4,940"), (1, "$"), (4, "4,380")),
     )
     assert lines == [
-        ["", "Six Months Ended June 30 — 2023", "Six Months Ended June 30 — 2022"],
-        ["Wages", "$ 3,180", "$ 3,010"],
-        ["Pensions", "1,340", "1,350"],
-        ["By function", "", ""],
-        ["Factories", "$ 6,460", "$ 6,350"],
-        ["Offices", "$ 4,940", "$ 4,380"],
+        ["", "Six Months Ended June 30 — 2023", "Six Months Ended June 30",
+         "Six Months Ended June 30 — 2022"],
+        ["Wages", "$ 3,180", "", "$ 3,010"],
+        ["Pensions", "1,340", "", "1,350"],
+        ["Factories", "$ 6,460", "$ 6,350", ""],
     ]
 
 
@@ -133,7 +135,7 @@ def test_a_label_that_starts_before_its_figure_stays_over_it():
     lines = _lines(
         _row(1, (8, "Year ended March 31,")),
         _row(1, (2, "2020"), 1, (5, "2021")),
-        _row(1, (2, "RMB"), 1, (2, "RMB"), 1, (2, "US$ (1)"), (2, "YoY % Change")),
+        _row(1, (2, "RMB"), 1, (2, "RMB"), 1, (2, "US$<sup>(1)</sup>"), (2, "YoY % Change")),
         _row(1, (9, "(in millions, except percentages)")),
         _row((1, "Sales"), 1, (1, "1,500"), 2, (1, "2,000"), 2, (1, "310"), 1, (1, "33"),
              (1, "%")),
@@ -151,10 +153,10 @@ def test_a_label_is_not_joined_to_the_brackets_on_its_left():
     lines = _lines(
         _row(1, (8, "Year ended March 31,")),
         _row(1, (2, "2020"), 1, (5, "2021")),
-        _row(1, (2, "RMB"), 1, (2, "RMB"), 1, (2, "US$ (1)")),
+        _row(1, (2, "RMB"), 1, (2, "RMB"), 1, (2, "US$<sup>(1)</sup>")),
         _row(1, (8, "(in millions, except percentages)")),
         _row((1, "Sales"), 1, (1, "1,500"), 2, (1, "2,000"), 2, (1, "310"), 1),
-        _row((1, "Result"), 1, (1, "710"), 2, (1, "(76)"), (1, "(3)"), 1, (1, "(11"), (1, ")")),
+        _row((1, "Result"), 1, (1, "710"), 2, (1, "(76)"), (1, "<sup>(3)</sup>"), 1, (1, "(11"), (1, ")")),
         _row((1, "Margin"), 1, (1, "6"), (1, "%"), 1, (1, "(4"), (1, ")%"), 3),
     )
     row = {line[0]: line for line in lines[2:]}
@@ -334,15 +336,88 @@ def test_a_row_of_figures_taken_for_a_heading_heads_nothing():
     ]
 
 
-def test_a_figure_that_cannot_be_placed_keeps_the_heading_it_had():
-    # "8 years" shares its column with a note mark, which does not reach under 2024.
+def test_a_length_of_time_beside_amounts_stays_where_it_is():
+    # "9 years" and "8 years" reach under the years, but other amounts stand there already.
     lines = _lines(
         _row((1, "(In thousands)"), 1, (1, "2025"), 2, (1, "2024"), 1),
-        _row((1, "Stores opened"), 1, (1, "120"), (1, "<sup>(1)</sup>"), 1, (1, "98"), 1),
+        _row((1, "Stores opened"), 1, (1, "120"), (1, "(1)"), 1, (1, "98"), 1),
         _row((1, "Average lease term"), (2, "9 years"), 1, (2, "8 years"), 1),
     )
     assert lines == [
-        ["(In thousands)", "2025", "", "2024"],
-        ["Stores opened", "120", "(1)", "98"],
-        ["Average lease term", "9 years", "8 years", ""],
+        ["(In thousands)", "", "2025", "", "2024"],
+        ["Stores opened", "", "120", "(1)", "98"],
+        ["Average lease term", "9 years", "", "8 years", ""],
     ]
+
+
+REVIEWED = json.loads(
+    (Path(__file__).parent / "fixtures" / "width_merge_tables.json").read_text("utf-8")
+)
+
+
+@pytest.mark.parametrize("name", sorted(REVIEWED))
+def test_a_reviewed_table_is_not_merged_by_width(name):
+    """Made-up tables of a review: rates, lives, shares and the numbers of notes on a line of
+    their own, a row that only looks like labels, and references that are no amounts."""
+
+    table = BeautifulSoup(REVIEWED[name]["html"], "lxml").find("table")
+    assert TableParser(table).md().splitlines() == REVIEWED[name]["markdown"]
+
+
+@pytest.mark.parametrize("cells", [
+    ["USD 1,000", "USD 900", "USD 800"], ["1,000 (a)", "900", "800"], ["N/A", "AAA", "BB"],
+])
+def test_a_row_of_the_body_keeps_its_year_beside_a_column_of_notes(cells):
+    lines = _lines(
+        _row((1, "Item"), (1, "2025"), 2, (1, "2024"), (1, "2023")),
+        _row((1, "Par"), 1, (2, cells[0]), (1, cells[1]), (1, cells[2])),
+        _row((1, "Issued"), (1, "14"), 1, (1, "<sup>(1)</sup>"), (1, "110"), (1, "180")),
+    )
+    assert dict(zip(lines[1], lines[0]))[cells[0]] == "2025"
+
+
+@pytest.mark.parametrize("rate", ["4.25%", "10.1", "25 – 30 years", "USD 1,000"])
+def test_a_figure_alone_on_its_line_does_not_take_a_year_without_amounts(rate):
+    # 2025 has no amounts at all; the other rows fill 2024, the line of the rate does not.
+    lines = _lines(
+        _row(3, (1, "2025"), (1, "2024")),
+        _row((1, "Due May 2031"), 3, (1, "1,250")),
+        _row((1, "Notes"), (3, rate), 1),
+    )
+    assert dict(zip(lines[2], lines[0]))[rate] == ""
+
+
+def test_a_heading_over_two_columns_does_not_take_the_rate_beside_its_amounts():
+    # The first column under 2025 is empty; its amounts stand in the second.
+    lines = _lines(
+        _row(3, (2, "2025"), (1, "2024")),
+        _row((1, "Notes"), (3, "4.25%"), (1, ""), (1, "900")),
+        _row((1, "Due May 2031"), 3, (1, "1,250"), (1, "1,100")),
+    )
+    assert dict(zip(lines[1], lines[0]))["4.25%"] == ""
+
+
+@pytest.mark.parametrize("rows", [
+    # Only one line has figures, so nothing shows which column they fill.
+    [_row((1, "Notes"), (3, "4.25%"), (1, "900"))],
+    # No other column is filled.
+    [_row((1, "Notes A"), (3, "4.25%"), 1), _row((1, "Notes B"), (3, "3.75%"), 1)],
+    # The first figure stands in a wider cell than the second.
+    [_row((1, "Notes A"), (3, "4.25%"), (1, "900")), _row((1, "Notes B"), 1, (2, "1,250"), (1, "800"))],
+    # One line leaves 2024 open that the other fills.
+    [_row((1, "Notes A"), (3, "4.25%"), 1), _row((1, "Notes B"), (3, "3.75%"), (1, "800"))],
+])
+def test_thin_evidence_does_not_give_a_figure_a_year(rows):
+    plain = _lines(_row(3, (1, "2025"), (1, "2024")), *rows)
+    head = dict(zip(plain[1], plain[0]))
+    assert head["4.25%"] == ""
+
+
+def test_a_figure_that_ends_before_the_heading_ends_does_not_take_it():
+    lines = _lines(
+        _row(3, (3, "2025"), (1, "2024")),
+        _row((1, "Notes A"), (3, "4.25%"), 2, (1, "900")),
+        _row((1, "Notes B"), (3, "3.75%"), 2, (1, "800")),
+        _row((1, "Total"), 5, (1, "")),
+    )
+    assert dict(zip(lines[1], lines[0]))["4.25%"] == ""

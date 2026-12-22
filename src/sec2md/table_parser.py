@@ -723,6 +723,10 @@ _AMOUNT = re.compile(
 _LENGTH_OF_TIME = re.compile(
     r"\d+(?:\.\d+)?(?:\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)?\s*(?:years?|months?|days?)", re.I
 )
+# Type or a link that sets a text apart from the line, as a reference to a note is set.
+_REFERENCE_STYLE = re.compile(
+    r"vertical-align\s*:\s*(?:super|text-top|top|\+?\d*\.?\d*[1-9])|position\s*:\s*relative", re.I
+)
 _NOTE_NUMBER = re.compile(r"\W*notes?\W*\d+\W*", re.I)
 # Words that stand in place of a figure, so they are no label over a column.
 _NO_LABEL = re.compile(r"n\W*/?\W*(?:a|m)\W*|nil|none|notes?\W*\d+\W*|\W*\w\W*", re.I)
@@ -735,6 +739,32 @@ def _is_amount(text: str) -> bool:
     return bool(
         _AMOUNT.search(text) and (is_complete_number(text) or _LENGTH_OF_TIME.fullmatch(text))
     )
+
+
+def _text_on_the_line(cell: Cell) -> str:
+    """The text of a cell without what is raised or linked, which may refer to a note.
+
+    "US$<sup>(1)</sup>" is a currency label and no amount of 1; a cell that holds only
+    "<sup>(101)</sup>" or a linked "10.1" has no amount either.
+    """
+
+    if cell.node is None:
+        return visible_text(cell.text)
+    texts: list[str] = []
+    for string in cell.node.find_all(string=True):
+        if isinstance(string, _NON_TEXT_STRINGS):
+            continue
+        for tag in string.parents:
+            if tag is cell.node:
+                texts.append(str(string))
+                break
+            if (
+                tag.name == "sup"
+                or (tag.name == "a" and tag.get("href"))
+                or _REFERENCE_STYLE.search(str(tag.get("style") or ""))
+            ):
+                break
+    return " ".join(visible_text("".join(texts)).split())
 
 
 @dataclass(frozen=True)
@@ -922,6 +952,8 @@ class TableParser:
         self.source_grid: List[List[Optional[GridCell]]] = []
         self.roles = row_roles([])
         self.columns: list[OutputColumn] = []
+        # The first source column of each cell and the one behind it, empty columns included.
+        self._places: dict[int, tuple[int, int]] = {}
         if not self.cells:
             return []
 
@@ -945,6 +977,7 @@ class TableParser:
                     break
 
                 grid[i][col] = GridCell(cell)
+                self._places[id(cell)] = (col, col + cell.colspan)
 
                 for r in range(cell.rowspan):
                     for c in range(cell.colspan):
@@ -1572,30 +1605,48 @@ class TableParser:
 
         A filing may start a heading in a later source column than its figure ("0.75 – 0.83"
         in columns 4 to 6 under "2025" in column 6). The group must hold amounts and nothing
-        else (_AMOUNT: a lone "1" may be the number of a note), each of its body cells must
-        reach the column, and no row may hold text in both. The column must have every heading
-        the group has. A heading the group gains must not head another figure to the right,
-        unless a lower heading already spans both. A group holding R0's label column never
-        qualifies.
+        else (_AMOUNT: a lone "1" may be the number of a note, and so may a raised or linked
+        number), each in a cell of the same place and width that ends where the heading ends:
+        a figure in another cell may have a column of its own. The column must have every
+        heading the group has and no text of its own: a rate on a line of its own is no amount
+        of the year whose amounts stand in the next lines. For the same reason a heading the
+        group gains must not head any other text, unless a lower heading already spans both.
+        A group holding R0's label column never qualifies.
         """
 
         if self._label_column(grid, policy=EXTENDED) in group.owners:
             return False
         reaching = False
+        spans: set[tuple[int, int]] = set()
         for row in body_rows:
             mine = group.slots[row]
-            if not mine.text:
-                continue
             if column.slots[row].text:
                 return False
-            if not any(column.owners[0] in self._covered(grid[row], cell) for cell in mine.cells):
+            if not mine.text:
+                continue
+            if not all(map(_text_on_the_line, mine.cells)):
                 return False
+            reached = [
+                cell for cell in mine.cells if column.owners[0] in self._covered(grid[row], cell)
+            ]
+            if not reached:
+                return False
+            spans.add(self._places[id(reached[0])])
             text = visible_text(mine.text)
             if _is_amount(text):
                 reaching = True
             elif not (is_complete_number(text) or is_nil_value(text) or is_currency_marker(text)):
                 return False
-        if not reaching:
+        if not reaching or len(spans) > 1:
+            return False
+        lowest = next(
+            filter(
+                None,
+                (self._header_cells(grid, column.owners, row) for row in reversed(header_rows)),
+            ),
+            [],
+        )
+        if {self._places[id(cell)][1] for cell in lowest} != {end for _, end in spans}:
             return False
 
         shared = False  # whether a heading below the current header row spans just these two
@@ -1606,17 +1657,17 @@ class TableParser:
                 return False
             gained = [cell for cell in right if not _contains_cells(left, [cell])]
             if not shared and any(
-                self._heads_another_figure(grid, body_rows, cell, group, column) for cell in gained
+                self._heads_other_text(grid, body_rows, cell, group, column) for cell in gained
             ):
                 return False
             shared = shared or any(
                 _contains_cells(left, [cell])
-                and not self._heads_another_figure(grid, body_rows, cell, group, column)
+                and not self._heads_other_text(grid, body_rows, cell, group, column)
                 for cell in right
             )
         return True
 
-    def _heads_another_figure(
+    def _heads_other_text(
         self,
         grid: List[List[Optional[GridCell]]],
         body_rows: Sequence[int],
@@ -1624,7 +1675,7 @@ class TableParser:
         group: OutputColumn,
         column: OutputColumn,
     ) -> bool:
-        """Whether a heading covers a body cell that shares a row with the group's figure."""
+        """Whether a heading covers a body cell outside the group and the column, in any row."""
 
         taken = {*group.owners, *group.markers, *column.owners, *column.markers}
         covered = {
@@ -1634,7 +1685,7 @@ class TableParser:
             if index not in taken
         }
         return any(
-            group.slots[row].text and grid[row][index] is not None and grid[row][index].text.strip()
+            grid[row][index] is not None and grid[row][index].cell.text.strip()
             for row in body_rows
             for index in covered
         )
@@ -1697,13 +1748,35 @@ class TableParser:
         rows: list[int] = []
         for row in body_rows:
             for index, slot in enumerate(grid[row]):
-                text = visible_text(slot.text) if slot is not None else ""
-                if index != label_column and (
-                    text[:1].isdigit() or self._is_numeric_fragment(text)
-                ):
+                if slot is None or index == label_column or not slot.text.strip():
+                    continue
+                if self._may_be_figure(slot.cell, policy=policy):
                     return rows
             rows.append(row)
         return rows
+
+    def _is_figure(self, text: str, *, policy: StructuralPolicy) -> bool:
+        """Whether a text is a figure or its beginning."""
+
+        return text[:1].isdigit() or self._is_numeric_fragment(text, policy=policy)
+
+    def _may_be_figure(self, cell: Cell, *, policy: StructuralPolicy) -> bool:
+        """Whether a cell reads as a figure, raised type included; "US$" with a note does not."""
+
+        return self._is_figure(
+            visible_text(cell.text), policy=policy
+        ) and not is_currency_marker(_text_on_the_line(cell))
+
+    def _holds_figures(
+        self, column: OutputColumn, rows: Sequence[int], *, policy: StructuralPolicy
+    ) -> bool:
+        """Whether a column holds a figure on the line, and not only note marks, in some row."""
+
+        return any(
+            self._is_figure(_text_on_the_line(cell), policy=policy)
+            for row in rows
+            for cell in column.slots[row].cells
+        )
 
     def _merges_through(
         self,
@@ -1842,12 +1915,14 @@ class TableParser:
     ) -> bool:
         """Whether the merge by width only puts figures under the headings they stand under.
 
-        Checked for every body cell against the plain merge. A heading it gains must stand
-        over it and be no amount (a row of figures taken for a heading). A heading it loses
-        must not stand over it, and must give way to another that does: a
+        Checked for every body cell against the plain merge, in rows of labels too. A heading
+        it gains must stand over it and be no amount (a row of figures taken for a heading).
+        A heading it loses must not stand over it, and must give way to another that does: a
         heading of the header rows, or a label of a proved row of labels (_heading_labels),
         which never takes the place of a period or of the only heading. The texts of a slot
-        stay together, and only a proved row of labels splits a column that held text.
+        stay together, and only a proved row of labels splits a column that held text. A
+        column whose figures gain a heading must be filled in the same rows as the other
+        columns (_filled_alike).
         """
 
         if [column.owners for column in plain] == [column.owners for column in by_width]:
@@ -1862,6 +1937,7 @@ class TableParser:
             ]
 
         above = [headings(column) for column in by_width]
+        gaining: set[int] = set()
         place = {
             (row, id(cell)): index
             for index, column in enumerate(by_width)
@@ -1873,44 +1949,82 @@ class TableParser:
             split: set[int] = set()
             for row in body_rows:
                 cells = column.slots[row].cells
-                if not cells or row in labels:
-                    continue
-                places = {place.get((row, id(cell))) for cell in cells}
-                index = places.pop()
-                if places or index is None or not self._same_or_rejoined(
-                    cells, by_width[index].slots[row].cells
-                ):
-                    return False
-                split.add(index)
-                under = {at for cell in cells for at in self._covered(grid[row], cell)}
+                # The labels of one slot may part; the pieces of a figure stay together.
+                for part in [(cell,) for cell in cells] if row in labels else [cells]:
+                    if not part:
+                        continue
+                    places = {place.get((row, id(cell))) for cell in part}
+                    index = places.pop()
+                    if places or index is None:
+                        return False
+                    new = by_width[index].slots[row].cells
+                    if row in labels:
+                        if not _contains_cells(cells, new):
+                            return False
+                    elif not self._same_or_rejoined(part, new):
+                        return False
+                    else:
+                        split.add(index)
+                    under = {at for cell in part for at in self._covered(grid[row], cell)}
 
-                def stands_over(heading: Cell, rows: Sequence[int]) -> bool:
-                    return any(under & {*self._covered(grid[r], heading)} for r in rows)
+                    def stands_over(heading: Cell, rows: Sequence[int]) -> bool:
+                        return any(under & {*self._covered(grid[r], heading)} for r in rows)
 
-                gained = [cell for cell in above[index] if not _contains_cells(old, [cell])]
-                lost = [cell for cell in old if not _contains_cells(above[index], [cell])]
-                if any(
-                    _is_amount(cell.text) or not stands_over(cell, header_rows) for cell in gained
-                ) or any(
-                    stands_over(cell, header_rows) for cell in lost
-                ):
-                    return False
-                if lost and not gained and (
-                    not above[index]
-                    or any(is_year_like(cell.text) or is_period_text(cell.text) for cell in lost)
-                    or not any(
-                        stands_over(cell, [label]) and not _NOTE_NUMBER.fullmatch(cell.text)
-                        for label in labels
-                        for cell in by_width[index].slots[label].cells
-                    )
-                ):
-                    return False
+                    gained = [cell for cell in above[index] if not _contains_cells(old, [cell])]
+                    lost = [cell for cell in old if not _contains_cells(above[index], [cell])]
+                    if any(
+                        _is_amount(cell.text) or not stands_over(cell, header_rows)
+                        for cell in gained
+                    ) or any(stands_over(cell, header_rows) for cell in lost):
+                        return False
+                    if gained:
+                        gaining.add(index)
+                    if lost and not gained and row not in labels and (
+                        not above[index]
+                        or any(is_year_like(cell.text) or is_period_text(cell.text) for cell in lost)
+                        or not any(
+                            stands_over(cell, [label]) and not _NOTE_NUMBER.fullmatch(cell.text)
+                            for label in labels
+                            for cell in by_width[index].slots[label].cells
+                        )
+                    ):
+                        return False
             if len(split) > 1 and not any(
                 self._labels_differ(grid, [by_width[index] for index in split], row)
                 for row in labels
             ):
                 return False
-        return True
+        rows = [row for row in body_rows if row not in labels]
+        return all(self._filled_alike(grid, rows, by_width, index, policy=policy) for index in gaining)
+
+    def _filled_alike(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        rows: Sequence[int],
+        columns: Sequence[OutputColumn],
+        index: int,
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether a column is filled in just the rows that fill each other column.
+
+        A figure alone on its line, beside empty columns that other lines fill, is a rate, a
+        share, a length of time or the number of a note rather than an amount of its year.
+        Without another filled column, or with one line only, nothing tells the two apart.
+        """
+
+        label_column = self._label_column(grid, policy=policy)
+
+        def filled(column: OutputColumn) -> list[int]:
+            return [row for row in rows if column.slots[row].text]
+
+        others = [
+            filled(column)
+            for at, column in enumerate(columns)
+            if at != index and label_column not in column.owners and filled(column)
+        ]
+        mine = filled(columns[index])
+        return len(mine) > 1 and bool(others) and all(other == mine for other in others)
 
     def _labels_differ(
         self,
@@ -1949,28 +2063,27 @@ class TableParser:
         *,
         policy: StructuralPolicy,
     ) -> list[int]:
-        """The body rows that are proved to hold headings: a label over every column of amounts.
+        """The body rows that are proved to hold headings: a label over every column of figures.
 
-        The row stands above the first figure, and each column that holds an amount further
-        down has a label of its own there. "N/A", a dash or the number of a note is none.
+        The row stands above the first figure, and each column that holds a figure further
+        down has a label of its own there. "N/A", a dash, the number of a note or an amount
+        is none.
         """
 
         label_column = self._label_column(grid, policy=policy)
         rows: list[int] = []
         for row in self._label_rows(grid, body_rows, policy=policy):
-            texts = [
-                " ".join(
-                    visible_text(cell.text)
-                    for cell in self._header_cells(grid, column.owners, row)
-                )
+            over = [
+                self._header_cells(grid, column.owners, row)
                 for column in columns
                 if label_column not in column.owners
-                and any(
-                    _AMOUNT.search(visible_text(column.slots[below].text))
-                    for below in body_rows
-                    if below > row
+                and self._holds_figures(
+                    column, [below for below in body_rows if below > row], policy=policy
                 )
             ]
+            if any(self._may_be_figure(cell, policy=policy) for cells in over for cell in cells):
+                continue
+            texts = [" ".join(visible_text(cell.text) for cell in cells) for cells in over]
             if len(texts) > 1 and all(
                 text == "%"
                 or (any(map(str.isalpha, text)) and not _NO_LABEL.fullmatch(text))
