@@ -2,6 +2,20 @@
 
 ## 0.1.22+rcq.4 (unreleased, pending review)
 
+- Table columns are merged by where cells stand over each other, not only by where they start.
+  - A filing often starts a heading and its figure in different source columns; a browser
+    still shows them over each other, because one of the cells is wide. The column merge
+    saw a body cell only in its first column. Microsoft's 10-K table of option assumptions
+    gave `$ 0.75 – 0.83` no heading and moved every year one figure to the right. In its
+    10-Q, six-month revenue stood under a bare `2022`, beside an empty column headed
+    `Six Months Ended December 31, — 2022`.
+  - A heading now joins the figures that reach it, when no row holds text in both columns,
+    the headings fit together, and the heading does not head another figure.
+  - A label above the first figures that starts before its figures stays with them. In
+    Alibaba's results, `US$ (1)` joined the `RMB` column, so the US dollar amounts stood
+    under `YoY % Change`; in TSMC's parent-only report, `Total Amount` joined a column that
+    held only the bracket of a note.
+
 - Struck-through text renders as GFM strikethrough when it holds a letter or digit.
   - Blacklined credit agreements show an amendment as a struck deletion directly followed
     by an underlined insertion, with no whitespace between them. Joined as the source

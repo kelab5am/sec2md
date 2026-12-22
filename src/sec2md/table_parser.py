@@ -1365,7 +1365,211 @@ class TableParser:
             for row in header_rows
         ):
             return True
-        return self._marker_exception(grid, header_rows, body_rows, group, column, policy=policy)
+        if self._marker_exception(grid, header_rows, body_rows, group, column, policy=policy):
+            return True
+        return self._figures_reach_heading(grid, header_rows, body_rows, group, column)
+
+    @staticmethod
+    def _covered(row: Sequence[Optional[GridCell]], cell: Cell) -> list[int]:
+        """The source columns a cell covers in one row, by identity."""
+
+        return [
+            index for index, slot in enumerate(row) if slot is not None and slot.cell is cell
+        ]
+
+    def _figures_reach_heading(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        body_rows: Sequence[int],
+        group: OutputColumn,
+        column: OutputColumn,
+    ) -> bool:
+        """R2's width exception: the group's figures stand under the column's heading.
+
+        A filing may start a heading in a later source column than its figure ("0.75 – 0.83"
+        in columns 4 to 6 under "2025" in column 6). Every body cell of the group must reach
+        the column, at least one must hold a digit, and no row may hold text in both. The
+        headings must fit together: in each header row one side holds the other's cells. A
+        heading the group gains must not head another figure to the right, unless a lower
+        heading already spans both. A group holding R0's label column never qualifies.
+        """
+
+        if self._label_column(grid, policy=EXTENDED) in group.owners:
+            return False
+        reaching = False
+        for row in body_rows:
+            mine = group.slots[row]
+            if not mine.text:
+                continue
+            if column.slots[row].text:
+                return False
+            if not any(column.owners[0] in self._covered(grid[row], cell) for cell in mine.cells):
+                return False
+            reaching = reaching or any(character.isdigit() for character in mine.text)
+        if not reaching:
+            return False
+
+        shared = False  # whether a heading below the current header row spans just these two
+        for row in reversed(header_rows):
+            left = self._header_cells(grid, group.owners, row)
+            right = self._header_cells(grid, column.owners, row)
+            if not (_contains_cells(left, right) or _contains_cells(right, left)):
+                return False
+            gained = [cell for cell in right if not _contains_cells(left, [cell])]
+            if not shared and any(
+                self._heads_another_figure(grid, body_rows, cell, group, column) for cell in gained
+            ):
+                return False
+            shared = shared or any(
+                _contains_cells(left, [cell])
+                and not self._heads_another_figure(grid, body_rows, cell, group, column)
+                for cell in right
+            )
+        return True
+
+    def _heads_another_figure(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        body_rows: Sequence[int],
+        heading: Cell,
+        group: OutputColumn,
+        column: OutputColumn,
+    ) -> bool:
+        """Whether a heading covers a body cell that shares a row with the group's figure."""
+
+        taken = {*group.owners, *group.markers, *column.owners, *column.markers}
+        covered = {
+            index
+            for row in range(len(grid))
+            for index in self._covered(grid[row], heading)
+            if index not in taken
+        }
+        return any(
+            group.slots[row].text and grid[row][index] is not None and grid[row][index].text.strip()
+            for row in body_rows
+            for index in covered
+        )
+
+    def _belongs_to_the_right(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        group: OutputColumn,
+        column: OutputColumn,
+        following: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether merging column into the group would cut a label off from its figures.
+
+        A label above the first figures that reaches over the next columns ("US$ (1)" over the
+        column its figures start in) belongs with them when they all merge with its column. It is
+        cut off when they no longer merge once the column has joined the group. A column
+        that holds the end of the group's own value (a "%", or the number behind a currency
+        mark) still joins it, and so does anything beside R0's label column.
+        """
+
+        header = set(header_rows)
+        body_rows = [row for row in range(len(grid)) if row not in header]
+        if self._label_column(grid, policy=policy) in group.owners:
+            return False
+        for row in body_rows:
+            mine, theirs = group.slots[row].text, column.slots[row].text
+            if mine and theirs and (
+                _marker_class(theirs, policy=policy) is not None
+                or self.is_footnote(theirs)
+                or self._numeric_token(f"{mine} {theirs}", policy=policy) is not None
+            ):
+                return False
+        for row in self._label_rows(grid, body_rows, policy=policy):
+            for cell in column.slots[row].cells:
+                if not visible_text(cell.text)[:1].isalpha():
+                    continue
+                last = self._covered(grid[row], cell)[-1]
+                reached = [other for other in following if other.owners[0] <= last]
+                if reached and self._merges_through(
+                    grid, header_rows, column, reached, policy=policy
+                ) and not self._merges_through(
+                    grid, header_rows, self._merged_column(group, column), reached, policy=policy
+                ):
+                    return True
+        return False
+
+    def _heads_the_next_figures(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        group: OutputColumn,
+        column: OutputColumn,
+        following: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether joining words on its left would take a heading from the figures behind it.
+
+        A heading may start one column before its figures, over the end of a wide text
+        ("Series 2 notes"). Its column, without body text of its own, then merges with the
+        next one that holds some; once it has joined the words, it no longer can. A group of
+        figures alone ("0.75 – 0.83") is what the heading stands over, and takes it.
+        """
+
+        if any(slot.text for slot in column.slots) or not any(
+            character.isalpha() for slot in group.slots for character in visible_text(slot.text)
+        ) or not any(
+            self._header_cells(grid, column.owners, row) for row in header_rows
+        ):
+            return False
+        end = next(
+            (n for n, other in enumerate(following, 1) if any(slot.text for slot in other.slots)),
+            None,
+        )
+        if end is None:
+            return False
+        reached = following[:end]
+        return self._merges_through(
+            grid, header_rows, column, reached, policy=policy
+        ) and not self._merges_through(
+            grid, header_rows, self._merged_column(group, column), reached, policy=policy
+        )
+
+    def _label_rows(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        body_rows: Sequence[int],
+        *,
+        policy: StructuralPolicy,
+    ) -> list[int]:
+        """The body rows above the first figure outside R0's label column."""
+
+        label_column = self._label_column(grid, policy=policy)
+        rows: list[int] = []
+        for row in body_rows:
+            for index, slot in enumerate(grid[row]):
+                text = visible_text(slot.text) if slot is not None else ""
+                if index != label_column and (
+                    text[:1].isdigit() or self._is_numeric_fragment(text)
+                ):
+                    return rows
+            rows.append(row)
+        return rows
+
+    def _merges_through(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        group: OutputColumn,
+        columns: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether the columns merge into the group one after the other."""
+
+        for column in columns:
+            if not self._merge_allowed(grid, header_rows, group, column, policy=policy):
+                return False
+            group = self._merged_column(group, column)
+        return True
 
     def _marker_exception(
         self,
@@ -1434,8 +1638,18 @@ class TableParser:
         if not grid or not grid[0]:
             return []
         merged: list[OutputColumn] = []
-        for column in self._structural_columns(grid, header_rows, policy=policy):
-            if merged and self._merge_allowed(grid, header_rows, merged[-1], column, policy=policy):
+        columns = self._structural_columns(grid, header_rows, policy=policy)
+        for index, column in enumerate(columns):
+            if (
+                merged
+                and self._merge_allowed(grid, header_rows, merged[-1], column, policy=policy)
+                and not self._belongs_to_the_right(
+                    grid, header_rows, merged[-1], column, columns[index + 1 :], policy=policy
+                )
+                and not self._heads_the_next_figures(
+                    grid, header_rows, merged[-1], column, columns[index + 1 :], policy=policy
+                )
+            ):
                 merged[-1] = self._merged_column(merged[-1], column)
             else:
                 merged.append(column)

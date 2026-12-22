@@ -1,0 +1,257 @@
+"""Columns are merged by where cells stand over each other, not only by where they start.
+
+A filing often starts a heading and its figure in different source columns, and a browser
+shows them over each other because one of the two cells is wide enough to reach the other.
+All tables here are made up.
+"""
+
+from bs4 import BeautifulSoup
+
+from sec2md.table_parser import TableParser
+
+
+def _row(*cells):
+    """One source row from (width, text) pairs; a bare number is that many empty columns."""
+
+    html = []
+    for cell in cells:
+        if isinstance(cell, int):
+            html.append("<td></td>" * cell)
+        else:
+            html.append(f'<td colspan="{cell[0]}">{cell[1]}</td>')
+    return f"<tr>{''.join(html)}</tr>"
+
+
+def _lines(*rows):
+    table = BeautifulSoup(f"<table>{''.join(rows)}</table>", "lxml").find("table")
+    return [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in TableParser(table).md().splitlines()
+        if "---" not in line
+    ]
+
+
+# --- A heading that starts where only the end of its figure stands ------------------------
+
+
+def test_a_heading_joins_the_wide_figure_that_reaches_it():
+    lines = _lines(
+        _row((2, "Year ended June 30,"), 4, (1, "2025"), 5, (1, "2024"), 5, (1, "2023")),
+        _row((2, "Fee per unit"), 1, (1, "$"), (3, "0.75 – 0.83"), 2, (1, "$"),
+             (3, "0.68 – 0.75"), 2, (1, "$"), (3, "0.62 – 0.68")),
+        _row((2, "Rates"), 2, (3, "3.4% – 5.5%"), 3, (3, "3.8% – 5.6%"), 3, (3, "2.0% – 5.4%")),
+    )
+    assert lines == [
+        ["Year ended June 30,", "2025", "2024", "2023"],
+        ["Fee per unit", "$ 0.75 – 0.83", "$ 0.68 – 0.75", "$ 0.62 – 0.68"],
+        ["Rates", "3.4% – 5.5%", "3.8% – 5.6%", "2.0% – 5.4%"],
+    ]
+
+
+def test_a_period_label_that_starts_after_its_figure_still_heads_it():
+    lines = _lines(
+        _row((1, "(In millions)"), 1, (6, "Three Months Ended December 31,"), 5,
+             (5, "Six Months Ended December 31,")),
+        _row(2, (2, "2022"), 2, (2, "2021"), 2, (4, "2022"), 2, (2, "2021")),
+        _row((1, "Tools"), 1, (1, "$"), (1, "19,500"), 2, (1, "$"), (1, "16,300"), 2, (1, "$"),
+             (3, "37,900"), 2, (1, "$"), (1, "31,400")),
+        _row((1, "Services"), 2, (1, "7,500"), 3, (1, "7,200"), 3, (3, "14,900"), 3,
+             (1, "14,100")),
+    )
+    assert lines == [
+        ["(In millions)", "Three Months Ended December 31, — 2022",
+         "Three Months Ended December 31, — 2021", "Six Months Ended December 31, — 2022",
+         "Six Months Ended December 31, — 2021"],
+        ["Tools", "$ 19,500", "$ 16,300", "$ 37,900", "$ 31,400"],
+        ["Services", "7,500", "7,200", "14,900", "14,100"],
+    ]
+
+
+def test_figures_of_one_period_that_start_in_different_columns_share_its_heading():
+    lines = _lines(
+        _row(1, (7, "Six Months Ended June 30")),
+        _row(1, (2, "2023"), 2, (3, "2022")),
+        _row((1, "Wages"), (1, "$"), (1, "3,180"), 2, (1, "$"), (2, "3,010")),
+        _row((1, "Pensions"), 1, (1, "1,340"), 4, (1, "1,350")),
+        _row((1, "By function"), 7),
+        _row((1, "Factories"), (1, "$"), (1, "6,460"), (1, "$"), (4, "6,350")),
+        _row((1, "Offices"), (1, "$"), (1, "4,940"), (1, "$"), (4, "4,380")),
+    )
+    assert lines == [
+        ["", "Six Months Ended June 30 — 2023", "Six Months Ended June 30 — 2022"],
+        ["Wages", "$ 3,180", "$ 3,010"],
+        ["Pensions", "1,340", "1,350"],
+        ["By function", "", ""],
+        ["Factories", "$ 6,460", "$ 6,350"],
+        ["Offices", "$ 4,940", "$ 4,380"],
+    ]
+
+
+def test_a_figure_does_not_take_the_heading_of_the_next_figure():
+    # 1,000 is wide enough to reach under 2021, but 2021 heads 900.
+    lines = _lines(
+        _row(1, (2, "2022"), (2, "2021")),
+        _row((1, "Sales"), 1, (2, "1,000"), (1, "900")),
+        _row((1, "Costs"), 1, (2, "700"), (1, "600")),
+    )
+    assert [line[-1] for line in lines] == ["2021", "900", "600"]
+    assert lines[0][1] == "2022"
+    assert lines[1][1] == "1,000"
+
+
+def test_an_unheaded_figure_does_not_take_the_heading_of_the_next_figure():
+    # The first figure has no heading of its own; 2021 reaches on over 900.
+    lines = _lines(
+        _row(3, (2, "2021")),
+        _row((1, "Sales"), 1, (2, "1,000"), (1, "900")),
+        _row((1, "Costs"), 1, (2, "700"), (1, "600")),
+    )
+    heads = dict(zip(lines[1], lines[0]))
+    assert heads["900"] == "2021"
+    assert heads["1,000"] == ""
+
+
+def test_a_wide_row_label_does_not_take_a_heading_without_figures():
+    lines = _lines(
+        _row(2, (1, "Note"), 1, (1, "2025")),
+        _row((3, "Sales"), 1, (1, "1,000")),
+        _row((3, "Costs"), 1, (1, "700")),
+    )
+    assert lines == [
+        ["", "Note", "2025"],
+        ["Sales", "", "1,000"],
+        ["Costs", "", "700"],
+    ]
+
+
+# --- A cell that belongs to the columns it reaches, not to its left neighbour ------------
+
+
+def test_a_label_that_starts_before_its_figure_stays_over_it():
+    # The labels start one column before their figures, in a row that is not a header row.
+    lines = _lines(
+        _row(1, (8, "Year ended March 31,")),
+        _row(1, (2, "2020"), 1, (5, "2021")),
+        _row(1, (2, "RMB"), 1, (2, "RMB"), 1, (2, "US$ (1)"), (2, "YoY % Change")),
+        _row(1, (9, "(in millions, except percentages)")),
+        _row((1, "Sales"), 1, (1, "1,500"), 2, (1, "2,000"), 2, (1, "310"), 1, (1, "33"),
+             (1, "%")),
+    )
+    assert lines == [
+        ["", "Year ended March 31, — 2020", "Year ended March 31, — 2021",
+         "Year ended March 31, — 2021", ""],
+        ["", "RMB", "RMB", "US$ (1)", "YoY % Change"],
+        ["", "(in millions, except percentages)", "", "", ""],
+        ["Sales", "1,500", "2,000", "310", "33 %"],
+    ]
+
+
+def test_a_label_is_not_joined_to_the_brackets_on_its_left():
+    lines = _lines(
+        _row(1, (8, "Year ended March 31,")),
+        _row(1, (2, "2020"), 1, (5, "2021")),
+        _row(1, (2, "RMB"), 1, (2, "RMB"), 1, (2, "US$ (1)")),
+        _row(1, (8, "(in millions, except percentages)")),
+        _row((1, "Sales"), 1, (1, "1,500"), 2, (1, "2,000"), 2, (1, "310"), 1),
+        _row((1, "Result"), 1, (1, "710"), 2, (1, "(76)"), (1, "(3)"), 1, (1, "(11"), (1, ")")),
+        _row((1, "Margin"), 1, (1, "6"), (1, "%"), 1, (1, "(4"), (1, ")%"), 3),
+    )
+    row = {line[0]: line for line in lines[2:]}
+    labels = lines[1]
+    assert labels[row["Sales"].index("310")] == "US$ (1)"
+    assert labels[row["Result"].index("(11)")] == "US$ (1)"
+
+
+def test_an_amount_is_not_joined_to_the_bracket_column_on_its_left():
+    # The ")" of "(Note 1" has a column of its own, and the amounts start in two columns.
+    lines = _lines(
+        _row(1, (5, "Market Value"), (3, "")),
+        _row(1, (4, "Unit Price"), 1, (3, "")),
+        _row((1, "Holdings"), (4, "(US$)"), (3, "Total Amount"), (1, "Pledged")),
+        _row((1, "Fund A"), (2, "$"), (1, "-"), 1, (1, "$"), (2, "772,400"), (1, "Nil")),
+        _row((1, "Fund B"), 1, (2, "1,360(Note 1"), (1, ")"), 2, (1, "63,400"), (1, "Nil")),
+        _row((1, "Fund C"), 1, (2, "-"), 3, (1, "51,200"), (1, "Nil")),
+    )
+    row = {line[0]: line for line in lines[1:]}
+    column = row["Fund A"].index("$ 772,400")
+    assert row["Fund B"][column] == "63,400"
+    assert row["Fund C"][column] == "51,200"
+    assert row["Holdings"][column] == "Total Amount"
+    assert "Unit Price" not in lines[0][column]
+
+
+def test_a_wide_percent_sign_stays_with_its_figure():
+    lines = _lines(
+        _row(1, (3, "Share"), (2, "Amount")),
+        _row((1, "North"), (1, "25"), (3, "%"), (1, "1,000")),
+        _row((1, "South"), (1, "75"), (2, "%"), (1, "$"), (1, "3,000")),
+    )
+    row = {line[0]: line for line in lines}
+    assert row["North"][1] == "25 %"
+    assert row["South"][1] == "75 %"
+
+
+def test_a_currency_sign_stays_with_a_wide_dash():
+    # The dash reaches over the column the other amounts start in; it is still "$ -".
+    lines = _lines(
+        _row((1, "Lender"), (4, "Balance"), (1, "Purpose")),
+        _row((1, "North"), (1, "$"), (2, "-"), 1, (1, "Working capital")),
+        _row((1, "South"), 2, (1, "41,600"), 1, (1, "Working capital")),
+        _row((1, "South"), (2, "(US$"), (1, "6,000"), (1, ")"), (1, "Working capital")),
+    )
+    assert "$ -" in lines[1]
+
+
+def test_words_among_the_figures_do_not_split_a_column():
+    # "Note 3" stands in place of an amount and reaches as far as the amounts do.
+    lines = _lines(
+        _row((1, "Holdings"), (5, "Income"), (1, "Remark")),
+        _row((1, "Fund A"), (2, "$"), (2, "(996"), (1, ")"), (1, "Subsidiary")),
+        _row((1, "Fund B"), 1, (3, "Note 3"), 1, (1, "Associate")),
+        _row((1, "Fund C"), 3, (1, "(171"), (1, ")"), (1, "Associate")),
+        _row((1, "Fund D"), (3, "(US$"), (1, "6,053"), (1, ")"), (1, "Associate")),
+    )
+    assert "$ (996" in lines[1]
+
+
+def test_an_indented_row_label_stays_in_the_label_column():
+    lines = _lines(
+        _row(4, (1, "2025")),
+        _row((4, "Sales"), (1, "1,000")),
+        _row(1, (3, "of which abroad"), (1, "400")),
+    )
+    assert lines == [["", "2025"], ["Sales", "1,000"], ["of which abroad", "400"]]
+
+
+def test_a_caption_over_all_figures_does_not_hand_on_a_heading():
+    # "(in millions)" stands over every figure, so it does not tie the first one to 2021.
+    lines = _lines(
+        _row(3, (2, "2021")),
+        _row(1, (4, "(in millions)")),
+        _row((1, "Sales"), 1, (2, "1,000"), (1, "900")),
+        _row((1, "Costs"), 1, (2, "700"), (1, "600")),
+    )
+    heads = dict(zip(lines[1], lines[0]))
+    assert "2021" in heads["900"]
+    assert "2021" not in heads["1,000"]
+
+
+def test_a_wide_text_does_not_take_the_heading_of_the_figures_beside_it():
+    # The heading starts one column before its figures, over the end of a wide text.
+    lines = _lines(
+        _row(3, (1, "2025"), 1, (1, "2024")),
+        _row((1, "1"), (3, "Series 2 notes"), (1, "1,000"), (1, "900")),
+        _row((1, "2"), (3, "Series 3 notes"), (1, "2,000"), (1, "1,900")),
+    )
+    heads = dict(zip(lines[1], lines[0]))
+    assert (heads["1,000"], heads["900"]) == ("2025", "2024")
+    assert heads["Series 2 notes"] == ""
+
+
+def test_a_heading_over_a_wide_range_of_years_joins_it():
+    lines = _lines(
+        _row(1, (1, "Amount"), 1, (1, "Average life"), 1),
+        _row((1, "Patents"), (1, "1,500"), (2, "9 years"), 1),
+        _row((1, "Brands"), (1, "700"), (2, "4 years"), 1),
+    )
+    assert lines[:2] == [["", "Amount", "Average life"], ["Patents", "1,500", "9 years"]]
