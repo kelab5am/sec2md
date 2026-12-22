@@ -4,6 +4,9 @@ Without its raised type "(1)" behind "(88)" reads as a figure, a loss of 1. All 
 are made up.
 """
 
+import json
+from pathlib import Path
+
 import pytest
 from bs4 import BeautifulSoup
 
@@ -233,3 +236,76 @@ def test_the_header_check_reads_the_source_text_of_a_joined_mark():
     parser = TableParser(table)
     assert "(7,663) (3)" in parser.md()
     assert "(3)" in [cell.text for row in parser.cells for cell in row]
+
+
+# --- Without proof the table stays as it is written without the join ----------------------
+
+REVIEWED = json.loads((Path(__file__).parent / "fixtures" / "note_mark_tables.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("name", sorted(REVIEWED))
+def test_a_reviewed_table_is_written_as_expected(name):
+    """Made-up tables of two reviews: most must not change, the others show the join."""
+
+    soup = BeautifulSoup(REVIEWED[name]["html"], "lxml")
+    table = soup.find("table")
+    markdown = TableParser(table).md()
+    assert markdown.splitlines() == REVIEWED[name]["markdown"]
+    report = check_tables(soup, {id(table): markdown}, {}, {})
+    assert (report.failures, len(report.reported)) == ((), REVIEWED[name].get("reported", 0))
+
+
+@pytest.mark.parametrize("raised", [
+    '<span style="position:static;top:-3pt">(1)</span>',
+    '<span style="top:-3pt">(1)</span>',
+    '<span style="position:relative;top:-3pt;position:static">(1)</span>',
+    '<span style="position:relative;top:-3pt;top:0">(1)</span>',
+    '<span style="vertical-align:super;vertical-align:baseline">(1)</span>',
+    '<sup style="vertical-align:baseline">(1)</sup>',
+    '<div style="vertical-align:super">(1)</div>',
+    '<div style="font-size:85%;vertical-align:top;display:inline"><ix:nonfraction>(1)</ix:nonfraction></div>',
+    '<ix:nonfraction sign="-"><sup>(1)</sup></ix:nonfraction>',
+])
+def test_type_that_is_not_really_raised_or_an_amount_as_data_stays_a_figure(raised):
+    lines = _lines(
+        _row("", "Shops", "", "Cloud"),
+        _row("Result", "41,000", raised, "2,900"),
+        _row("Other", "38,000", "", "1,350"),
+    )
+    assert lines[1] == ["Result", "41,000", "(1)", "2,900"]
+
+
+def test_the_marks_of_a_column_all_join_or_none_does():
+    # "*" is no figure, so the first mark cannot join. Two ways in one column read worse.
+    lines = _lines(
+        _row("Name", "Granted", "", "Price"),
+        _row("A. Person", "*", "<sup>(1)</sup>", "7"),
+        _row("B. Person", "25,000", "<sup>(1)</sup>", "8"),
+    )
+    assert [line[2] for line in lines[1:]] == ["(1)", "(1)"]
+
+
+def test_the_end_of_a_figure_joins_it_with_the_marks_of_its_column():
+    # The column of the marks holds the "%" and ")%" of other rows, as in Alibaba's results.
+    lines = _lines(
+        _row("", (2, "2020"), (2, "2021")),
+        _row("Result", "7,131", "", "(7,663)", "<sup>(3)</sup>"),
+        _row("Margin", "6", "%", "(4", ")%"),
+        _row("Share", "22", "%", "16", "%"),
+    )
+    assert lines == [
+        ["", "2020", "2021"],
+        ["Result", "7,131", "(7,663) (3)"],
+        ["Margin", "6 %", "(4)%"],
+        ["Share", "22 %", "16 %"],
+    ]
+
+
+@pytest.mark.parametrize("mark", ["<sup>(<span>1</span>)</sup>", "<sup>(</sup><sup>1</sup><sup>)</sup>"])
+def test_the_completeness_check_reads_a_mark_in_several_pieces(mark):
+    source = "<table>" + _row("Item", "Sales", "") + _row("Books", "42", mark) + "</table>"
+    output = "| Item | Sales |\n| --- | --- |\n"
+    report = _failures(source, output + "| Books | 42 (1) |")
+    assert (report.failures, report.reported) == ((), ())
+    lost = _failures(source, output + "| Books | 42 |")
+    assert lost.failures or lost.reported

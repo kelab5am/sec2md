@@ -1,0 +1,318 @@
+{
+ "t01-awards-vesting-column": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"3\">Option Awards</td><td colspan=\"3\">Stock Awards</td></tr><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Number of Options</td><td colspan=\"1\">Exercise Price ($)</td><td colspan=\"1\">Vesting Schedule</td><td colspan=\"1\">Number of Shares</td><td colspan=\"1\">Vesting Schedule</td><td colspan=\"1\">Market Value ($)</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">8,000</td><td colspan=\"1\"><sup>(3)</sup></td><td colspan=\"1\">512,000</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">12,500</td><td colspan=\"1\">38.75</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">4,000</td><td colspan=\"1\"><sup>(4)</sup></td><td colspan=\"1\">256,000</td></tr></table>",
+  "markdown": [
+   "| Name | Option Awards — Number of Options | Option Awards — Exercise Price ($) | Option Awards — Vesting Schedule | Stock Awards — Number of Shares | Stock Awards — Vesting Schedule | Stock Awards — Market Value ($) |",
+   "| --- | --- | --- | --- | --- | --- | --- |",
+   "| A. Person | 25,000 | 41.20 | (1) | 8,000 | (3) | 512,000 |",
+   "| B. Person | 12,500 | 38.75 | (2) | 4,000 | (4) | 256,000 |"
+  ]
+ },
+ "t02-awards-one-heading-row": {
+  "html": "<table><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Number of Options</td><td colspan=\"1\">Exercise Price ($)</td><td colspan=\"1\">Vesting Schedule</td><td colspan=\"1\">Number of Shares</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">8,000</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">12,500</td><td colspan=\"1\">38.75</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">4,000</td></tr></table>",
+  "markdown": [
+   "| Name | Number of Options | Exercise Price ($) | Vesting Schedule | Number of Shares |",
+   "| --- | --- | --- | --- | --- |",
+   "| A. Person | 25,000 | 41.20 | (1) | 8,000 |",
+   "| B. Person | 12,500 | 38.75 | (2) | 4,000 |"
+  ]
+ },
+ "t03-buyback-title-rows": {
+  "html": "<table><tr><td colspan=\"6\">Issuer Purchases of Equity Securities</td></tr><tr><td colspan=\"1\">Period</td><td colspan=\"1\">Shares Purchased</td><td colspan=\"1\">Average Price</td><td colspan=\"1\">Shares Under Plan</td><td colspan=\"1\">Value Remaining</td></tr><tr><td colspan=\"1\">April</td><td colspan=\"1\">59,200</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">59,200</td><td colspan=\"1\"><sup>(2)</sup></td></tr><tr><td colspan=\"1\">May</td><td colspan=\"1\">22,000</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">22,000</td><td colspan=\"1\"><sup>(2)</sup></td></tr></table>",
+  "markdown": [
+   "| Issuer Purchases of Equity Securities — Period | Issuer Purchases of Equity Securities — Shares Purchased | Issuer Purchases of Equity Securities — Average Price | Issuer Purchases of Equity Securities — Shares Under Plan | Issuer Purchases of Equity Securities — Value Remaining |",
+   "| --- | --- | --- | --- | --- |",
+   "| April | 59,200 | (1) | 59,200 | (2) |",
+   "| May | 22,000 | (1) | 22,000 | (2) |"
+  ]
+ },
+ "t04-expiry-mark": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"4\">Option Awards</td></tr><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Options</td><td colspan=\"1\">Exercise Price</td><td colspan=\"1\">Expiration Date</td><td colspan=\"1\">Type</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\">3/15/2031</td><td colspan=\"1\">NQ</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">12,500</td><td colspan=\"1\">38.75</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">NQ</td></tr></table>",
+  "markdown": [
+   "| Name | Option Awards — Options | Option Awards — Exercise Price | Option Awards — Expiration Date | Option Awards — Type |",
+   "| --- | --- | --- | --- | --- |",
+   "| A. Person | 25,000 | 41.20 | 3/15/2031 | NQ |",
+   "| B. Person | 12,500 | 38.75 | (2) | NQ |"
+  ]
+ },
+ "t05-na-column": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\">2024</td><td colspan=\"1\">Change</td></tr><tr><td colspan=\"1\">Income</td><td colspan=\"1\">500</td><td colspan=\"1\">(7,663)</td><td colspan=\"1\">N/A</td></tr><tr><td colspan=\"1\">Net income</td><td colspan=\"1\">400</td><td colspan=\"1\">(7,654)</td><td colspan=\"1\"><sup>(3)</sup></td></tr></table>",
+  "markdown": [
+   "|  | 2025 | 2024 | Change |",
+   "| --- | --- | --- | --- |",
+   "| Income | 500 | (7,663) | N/A |",
+   "| Net income | 400 | (7,654) | (3) |"
+  ]
+ },
+ "u01-three-heading-rows": {
+  "html": "<table><tr><td colspan=\"7\">Outstanding Equity Awards at December 31, 2025</td></tr><tr><td colspan=\"1\"></td><td colspan=\"3\">Option Awards</td><td colspan=\"3\">Stock Awards</td></tr><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Number of Options</td><td colspan=\"1\">Exercise Price ($)</td><td colspan=\"1\">Vesting Schedule</td><td colspan=\"1\">Number of Shares</td><td colspan=\"1\">Vesting Schedule</td><td colspan=\"1\">Market Value ($)</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">8,000</td><td colspan=\"1\"><sup>(3)</sup></td><td colspan=\"1\">512,000</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">12,500</td><td colspan=\"1\">38.75</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">4,000</td><td colspan=\"1\"><sup>(4)</sup></td><td colspan=\"1\">256,000</td></tr></table>",
+  "markdown": [
+   "| Outstanding Equity Awards at December 31, 2025 | Outstanding Equity Awards at December 31, 2025 — Option Awards | Outstanding Equity Awards at December 31, 2025 — Option Awards | Outstanding Equity Awards at December 31, 2025 — Option Awards | Outstanding Equity Awards at December 31, 2025 — Stock Awards | Outstanding Equity Awards at December 31, 2025 — Stock Awards | Outstanding Equity Awards at December 31, 2025 — Stock Awards |",
+   "| --- | --- | --- | --- | --- | --- | --- |",
+   "| Name | Number of Options | Exercise Price ($) | Vesting Schedule | Number of Shares | Vesting Schedule | Market Value ($) |",
+   "| A. Person | 25,000 | 41.20 | (1) | 8,000 | (3) | 512,000 |",
+   "| B. Person | 12,500 | 38.75 | (2) | 4,000 | (4) | 256,000 |"
+  ]
+ },
+ "u02-three-rows-dates": {
+  "html": "<table><tr><td colspan=\"5\">Outstanding Equity Awards at December 31, 2025</td></tr><tr><td colspan=\"1\"></td><td colspan=\"4\">Option Awards</td></tr><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Options</td><td colspan=\"1\">Exercise Price ($)</td><td colspan=\"1\">Expiration Date</td><td colspan=\"1\">Type</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\">3/15/2031</td><td colspan=\"1\">NQ</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">12,500</td><td colspan=\"1\">38.75</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">NQ</td></tr></table>",
+  "markdown": [
+   "| Outstanding Equity Awards at December 31, 2025 | Outstanding Equity Awards at December 31, 2025 — Option Awards | Outstanding Equity Awards at December 31, 2025 — Option Awards | Outstanding Equity Awards at December 31, 2025 — Option Awards | Outstanding Equity Awards at December 31, 2025 — Option Awards |",
+   "| --- | --- | --- | --- | --- |",
+   "| Name | Options | Exercise Price ($) | Expiration Date | Type |",
+   "| A. Person | 25,000 | 41.20 | 3/15/2031 | NQ |",
+   "| B. Person | 12,500 | 38.75 | (2) | NQ |"
+  ]
+ },
+ "u03-second-section": {
+  "html": "<table><tr><td colspan=\"1\">Period</td><td colspan=\"1\">Shares</td><td colspan=\"1\">Average Price</td><td colspan=\"1\">Shares Under Plan</td></tr><tr><td colspan=\"1\">April</td><td colspan=\"1\">59,200</td><td colspan=\"1\">$ 143.50</td><td colspan=\"1\">59,200</td></tr><tr><td colspan=\"1\">Agreements</td><td colspan=\"1\">Shares</td><td colspan=\"1\">Final Price</td><td colspan=\"1\">Settled</td></tr><tr><td colspan=\"1\">May 2025 ASR</td><td colspan=\"1\">22,000</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">August 2025</td></tr></table>",
+  "markdown": [
+   "| Period | Shares | Average Price | Shares Under Plan |",
+   "| --- | --- | --- | --- |",
+   "| April | 59,200 | $ 143.50 | 59,200 |",
+   "| Agreements | Shares | Final Price | Settled |",
+   "| May 2025 ASR | 22,000 | (2) | August 2025 |"
+  ]
+ },
+ "u04-no-headings": {
+  "html": "<table><tr><td colspan=\"1\">C. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\">3/15/2031</td><td colspan=\"1\"><sup>(1)</sup></td></tr><tr><td colspan=\"1\">D. Person</td><td colspan=\"1\">12,500</td><td colspan=\"1\">38.75</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\"><sup>(3)</sup></td></tr><tr><td colspan=\"1\">E. Person</td><td colspan=\"1\">10,000</td><td colspan=\"1\">35.10</td><td colspan=\"1\">3/15/2029</td><td colspan=\"1\"><sup>(1)</sup></td></tr></table>",
+  "markdown": [
+   "|  |  |  |  |  |",
+   "| --- | --- | --- | --- | --- |",
+   "| C. Person | 25,000 | 41.20 | 3/15/2031 | (1) |",
+   "| D. Person | 12,500 | 38.75 | (2) | (3) |",
+   "| E. Person | 10,000 | 35.10 | 3/15/2029 | (1) |"
+  ]
+ },
+ "u05-buyback": {
+  "html": "<table><tr><td colspan=\"5\">Share repurchase activity during the three months ended June 30, 2025</td></tr><tr><td colspan=\"5\">(in thousands, except per share amounts)</td></tr><tr><td colspan=\"1\">Period</td><td colspan=\"1\">Total Shares Purchased</td><td colspan=\"1\">Average Price Paid Per Share</td><td colspan=\"1\">Shares Under Program</td><td colspan=\"1\">Value Remaining</td></tr><tr><td colspan=\"1\">April 1 - April 30</td><td colspan=\"1\">59,200</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">59,200</td><td colspan=\"1\"><sup>(2)</sup></td></tr><tr><td colspan=\"1\">May 1 - May 31</td><td colspan=\"1\">22,000</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">22,000</td><td colspan=\"1\"><sup>(2)</sup></td></tr></table>",
+  "markdown": [
+   "| Share repurchase activity during the three months ended June 30, 2025 — (in thousands, except per share amounts) — Period | Share repurchase activity during the three months ended June 30, 2025 — (in thousands, except per share amounts) — Total Shares Purchased | Share repurchase activity during the three months ended June 30, 2025 — (in thousands, except per share amounts) — Average Price Paid Per Share | Share repurchase activity during the three months ended June 30, 2025 — (in thousands, except per share amounts) — Shares Under Program | Share repurchase activity during the three months ended June 30, 2025 — (in thousands, except per share amounts) — Value Remaining |",
+   "| --- | --- | --- | --- | --- |",
+   "| April 1 - April 30 | 59,200 | (1) | 59,200 | (2) |",
+   "| May 1 - May 31 | 22,000 | (1) | 22,000 | (2) |"
+  ]
+ },
+ "v01-first-row-becomes-heading": {
+  "html": "<table><tr><td colspan=\"1\">(In millions)</td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Weighted average life, developer tools</td><td colspan=\"2\">5 years</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Weighted average life, other</td><td colspan=\"2\">4 years</td><td colspan=\"1\"></td><td colspan=\"2\">6 years</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Technology-based</td><td colspan=\"1\">$</td><td colspan=\"1\">2,610</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">$</td><td colspan=\"1\">2,275</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Marketing-related</td><td colspan=\"1\"></td><td colspan=\"1\">1,540</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">1,410</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| (In millions) |  | 2025 |  | 2024 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Weighted average life, developer tools | 5 years |  |  |  |",
+   "| Weighted average life, other | 4 years |  | 6 years |  |",
+   "| Technology-based | $ | 2,610 (1) | $ | 2,275 |",
+   "| Marketing-related |  | 1,540 |  | 1,410 |"
+  ]
+ },
+ "v02-same-without-mark": {
+  "html": "<table><tr><td colspan=\"1\">(In millions)</td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Weighted average life, developer tools</td><td colspan=\"2\">5 years</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Weighted average life, other</td><td colspan=\"2\">4 years</td><td colspan=\"1\"></td><td colspan=\"2\">6 years</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Technology-based</td><td colspan=\"1\">$</td><td colspan=\"1\">2,610</td><td colspan=\"1\"></td><td colspan=\"1\">$</td><td colspan=\"1\">2,275</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Marketing-related</td><td colspan=\"1\"></td><td colspan=\"1\">1,540</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">1,410</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| (In millions) — Weighted average life, developer tools | 5 years | 2025 — 5 years |  | 2024 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Weighted average life, other | 4 years |  | 6 years |  |",
+   "| Technology-based | $ | 2,610 | $ | 2,275 |",
+   "| Marketing-related |  | 1,540 |  | 1,410 |"
+  ]
+ },
+ "v03-notes-table": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\">2024</td></tr><tr><td colspan=\"1\">Senior notes</td><td colspan=\"1\">Due May 2031</td></tr><tr><td colspan=\"1\">Tranche A</td><td colspan=\"1\">4.25%</td><td colspan=\"1\">Unsecured</td><td colspan=\"1\">1,250</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">1,250</td></tr><tr><td colspan=\"1\">Tranche B</td><td colspan=\"1\">4.75%</td><td colspan=\"1\">Unsecured</td><td colspan=\"1\">900</td><td colspan=\"1\"></td><td colspan=\"1\">900</td></tr></table>",
+  "markdown": [
+   "|  |  |  | 2025 | 2024 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Senior notes | Due May 2031 |  |  |  |",
+   "| Tranche A | 4.25% | Unsecured | 1,250 (1) | 1,250 |",
+   "| Tranche B | 4.75% | Unsecured | 900 | 900 |"
+  ]
+ },
+ "w01-wrong-year": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"4\">Year Ended December 31,</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">(In thousands)</td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Stores opened</td><td colspan=\"1\"></td><td colspan=\"1\">120</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\"></td><td colspan=\"1\">98</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Stores closed</td><td colspan=\"1\"></td><td colspan=\"1\">14</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">11</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Average lease term</td><td colspan=\"2\">9 years</td><td colspan=\"1\"></td><td colspan=\"2\">8 years</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| (In thousands) |  | Year Ended December 31, — 2025 | Year Ended December 31, | Year Ended December 31, — 2024 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Stores opened |  | 120 | (1) | 98 |",
+   "| Stores closed |  | 14 |  | 11 |",
+   "| Average lease term | 9 years |  | 8 years |  |"
+  ]
+ },
+ "w02-wrong-year-range": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"4\">Year Ended December 31,</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">(In thousands)</td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Options granted</td><td colspan=\"1\"></td><td colspan=\"1\">1,250</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\"></td><td colspan=\"1\">1,410</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Expected volatility</td><td colspan=\"2\">31% – 35%</td><td colspan=\"1\"></td><td colspan=\"2\">28% – 33%</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Risk-free rate</td><td colspan=\"2\">3.8% – 4.4%</td><td colspan=\"1\"></td><td colspan=\"2\">4.0% – 4.9%</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| (In thousands) |  | Year Ended December 31, — 2025 | Year Ended December 31, | Year Ended December 31, — 2024 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Options granted |  | 1,250 | (1) | 1,410 |",
+   "| Expected volatility | 31% – 35% |  | 28% – 33% |  |",
+   "| Risk-free rate | 3.8% – 4.4% |  | 4.0% – 4.9% |  |"
+  ]
+ },
+ "w03-no-mark-control": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"4\">Year Ended December 31,</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">(In thousands)</td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Stores opened</td><td colspan=\"1\"></td><td colspan=\"1\">120</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">98</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Stores closed</td><td colspan=\"1\"></td><td colspan=\"1\">14</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">11</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Average lease term</td><td colspan=\"2\">9 years</td><td colspan=\"1\"></td><td colspan=\"2\">8 years</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| (In thousands) |  | Year Ended December 31, — 2025 | Year Ended December 31, — 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Stores opened |  | 120 | 98 |",
+   "| Stores closed |  | 14 | 11 |",
+   "| Average lease term | 9 years | 8 years |  |"
+  ]
+ },
+ "w04-dollar-row": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"4\">Year Ended December 31,</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">(In thousands)</td><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Rent</td><td colspan=\"1\">$</td><td colspan=\"1\">2,610</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">$</td><td colspan=\"1\">2,275</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Stores opened</td><td colspan=\"1\"></td><td colspan=\"1\">120</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">98</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Average lease term</td><td colspan=\"2\">9 years</td><td colspan=\"1\"></td><td colspan=\"2\">8 years</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| (In thousands) |  | Year Ended December 31, — 2025 | Year Ended December 31, | Year Ended December 31, — 2024 |",
+   "| --- | --- | --- | --- | --- |",
+   "| Rent | $ | 2,610 (1) | $ | 2,275 |",
+   "| Stores opened |  | 120 |  | 98 |",
+   "| Average lease term | 9 years |  | 8 years |  |"
+  ]
+ },
+ "x01-mark-before-figure": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"2\">2025</td><td colspan=\"1\"></td><td colspan=\"2\">2024</td></tr><tr><td colspan=\"1\">Rent</td><td colspan=\"1\">$</td><td colspan=\"1\">2,610</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">$</td><td colspan=\"1\">2,275</td></tr><tr><td colspan=\"1\">Power</td><td colspan=\"1\"></td><td colspan=\"1\">1,540</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">1,410</td></tr></table>",
+  "markdown": [
+   "|  | 2025 | 2024 |",
+   "| --- | --- | --- |",
+   "| Rent | $ 2,610 (1) | $ 2,275 |",
+   "| Power | 1,540 | 1,410 |"
+  ]
+ },
+ "x02-mark-left-of-its-figure": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\">2024</td></tr><tr><td colspan=\"1\">Rent</td><td colspan=\"1\">2,610</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">2,275</td></tr><tr><td colspan=\"1\">Power</td><td colspan=\"1\">1,540</td><td colspan=\"1\"></td><td colspan=\"1\">1,410</td></tr><tr><td colspan=\"1\">Water</td><td colspan=\"1\"></td><td colspan=\"1\"></td><td colspan=\"1\">310</td></tr></table>",
+  "markdown": [
+   "|  | 2025 | 2024 |",
+   "| --- | --- | --- |",
+   "| Rent | 2,610 (1) | 2,275 |",
+   "| Power | 1,540 | 1,410 |",
+   "| Water |  | 310 |"
+  ]
+ },
+ "x03-percent-close": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"3\">2025</td><td colspan=\"3\">2024</td></tr><tr><td colspan=\"1\">Margin</td><td colspan=\"1\">(4</td><td colspan=\"1\">)%</td><td colspan=\"1\"><sup>(3)</sup></td><td colspan=\"1\">(6</td><td colspan=\"1\">)%</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Growth</td><td colspan=\"1\">12</td><td colspan=\"1\">%</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">9</td><td colspan=\"1\">%</td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "|  | 2025 | 2024 |",
+   "| --- | --- | --- |",
+   "| Margin | (4)% (3) | (6)% |",
+   "| Growth | 12 % (2) | 9 % |"
+  ]
+ },
+ "x04-owner-table-star": {
+  "html": "<table><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Shares</td><td colspan=\"1\"></td><td colspan=\"1\">Percent</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">1,250,000</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">5.2</td><td colspan=\"1\">%</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">40,000</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\">*</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">All directors (9 persons)</td><td colspan=\"1\">1,410,000</td><td colspan=\"1\"></td><td colspan=\"1\"><sup>(3)</sup></td><td colspan=\"1\"></td></tr></table>",
+  "markdown": [
+   "| Name | Shares | Percent |",
+   "| --- | --- | --- |",
+   "| A. Person | 1,250,000 (1) | 5.2 % |",
+   "| B. Person | 40,000 (2) | * |",
+   "| All directors (9 persons) | 1,410,000 | (3) |"
+  ]
+ },
+ "x05-lease-list-no-headings": {
+  "html": "<table><tr><td colspan=\"1\">Austin, Texas</td><td colspan=\"1\">50,000</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">Office</td></tr><tr><td colspan=\"1\">Dublin, Ireland</td><td colspan=\"1\"><sup>(2)</sup></td><td colspan=\"1\"></td><td colspan=\"1\">Office</td></tr></table>",
+  "markdown": [
+   "|  |  |  |  |",
+   "| --- | --- | --- | --- |",
+   "| Austin, Texas | 50,000 | (1) | Office |",
+   "| Dublin, Ireland | (2) |  | Office |"
+  ]
+ },
+ "x06-exhibit-index": {
+  "html": "<table><tr><td colspan=\"1\">Exhibit No.</td><td colspan=\"1\">Description</td><td colspan=\"1\">Form</td><td colspan=\"1\">Exhibit</td><td colspan=\"1\">Filing Date</td></tr><tr><td colspan=\"1\">10.1</td><td colspan=\"1\">Lease agreement</td><td colspan=\"1\">10-K</td><td colspan=\"1\">10.4</td><td colspan=\"1\">2/14/2023</td></tr><tr><td colspan=\"1\">10.2</td><td colspan=\"1\">Supply agreement</td><td colspan=\"1\">8-K</td><td colspan=\"1\">10.1</td><td colspan=\"1\"><sup>(1)</sup></td></tr></table>",
+  "markdown": [
+   "| Exhibit No. | Description | Form | Exhibit | Filing Date |",
+   "| --- | --- | --- | --- | --- |",
+   "| 10.1 | Lease agreement | 10-K | 10.4 | 2/14/2023 |",
+   "| 10.2 | Supply agreement | 8-K | 10.1 | (1) |"
+  ],
+  "reported": 1
+ },
+ "x07-change-column-unheaded": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"2\">2025</td><td colspan=\"2\">2024</td><td colspan=\"1\"></td></tr><tr><td colspan=\"1\">Sales</td><td colspan=\"1\">$</td><td colspan=\"1\">120</td><td colspan=\"1\">$</td><td colspan=\"1\">98</td><td colspan=\"1\"><sup>(4)</sup></td></tr><tr><td colspan=\"1\">Costs</td><td colspan=\"1\"></td><td colspan=\"1\">70</td><td colspan=\"1\"></td><td colspan=\"1\">61</td><td colspan=\"1\">15%</td></tr></table>",
+  "markdown": [
+   "|  | 2025 | 2024 |  |",
+   "| --- | --- | --- | --- |",
+   "| Sales | $ 120 | $ 98 | (4) |",
+   "| Costs | 70 | 61 | 15% |"
+  ]
+ },
+ "x08-dash": {
+  "html": "<table><tr><td colspan=\"1\"></td><td colspan=\"1\">2025</td><td colspan=\"1\"></td><td colspan=\"1\">2024</td></tr><tr><td colspan=\"1\">Gain</td><td colspan=\"1\">—</td><td colspan=\"1\"><sup>(1)</sup></td><td colspan=\"1\">(3)</td></tr><tr><td colspan=\"1\">Loss</td><td colspan=\"1\">(5)</td><td colspan=\"1\"></td><td colspan=\"1\">—</td></tr></table>",
+  "markdown": [
+   "|  | 2025 |  | 2024 |",
+   "| --- | --- | --- | --- |",
+   "| Gain | — | (1) | (3) |",
+   "| Loss | (5) |  | — |"
+  ]
+ },
+ "k1": {
+  "html": "<table><tr><td>Item</td><td colspan=\"3\">Sales</td></tr><tr><td>Tax</td><td>120</td><td><span style=\"position:static;top:-1pt\">(3)</span></td><td>%</td></tr></table>",
+  "markdown": [
+   "| Item | Sales | Sales |",
+   "| --- | --- | --- |",
+   "| Tax | 120 | (3) % |"
+  ]
+ },
+ "k1b": {
+  "html": "<table><tr><td>Item</td><td colspan=\"3\">Sales</td></tr><tr><td>Tax</td><td>120</td><td><div style=\"font-size:85%;vertical-align:top;display:inline\"><ix:nonfraction name=\"x:y\" sign=\"-\">(3)</ix:nonfraction></div></td><td>%</td></tr></table>",
+  "markdown": [
+   "| Item | Sales | Sales |",
+   "| --- | --- | --- |",
+   "| Tax | 120 | (3) % |"
+  ]
+ },
+ "k4": {
+  "html": "<table><tr><td>Period</td><td>Shares</td><td>Price</td></tr><tr><td>May</td><td>400</td><td></td><td><sup>(1)</sup></td></tr><tr><td>June</td><td>500</td><td>13.50<sup>(2)</sup></td></tr></table>",
+  "markdown": [
+   "| Period | Shares | Price |",
+   "| --- | --- | --- |",
+   "| May | 400 | (1) |",
+   "| June | 500 | 13.50 (2) |"
+  ]
+ },
+ "k4b": {
+  "html": "<table><tr><td>Period</td><td>Shares</td><td>Price</td></tr><tr><td>May</td><td>400</td><td></td><td><sup>(1)</sup></td></tr><tr><td>June</td><td>500</td><td>15–25</td></tr></table>",
+  "markdown": [
+   "| Period | Shares | Price |",
+   "| --- | --- | --- |",
+   "| May | 400 | (1) |",
+   "| June | 500 | 15–25 |"
+  ]
+ },
+ "k4c": {
+  "html": "<table><tr><td>Period</td><td>Shares</td><td>Price</td></tr><tr><td>May</td><td>400</td><td></td><td><sup>(1)</sup></td></tr><tr><td>June</td><td>500</td><td>—</td></tr></table>",
+  "markdown": [
+   "| Period | Shares | Price |",
+   "| --- | --- | --- |",
+   "| May | 400 | (1) |",
+   "| June | 500 | — |"
+  ]
+ },
+ "k5": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Amount</td></tr><tr><td>Tax</td><td>(12</td><td>)</td><td><sup>(1)</sup></td></tr><tr><td>Sales</td><td></td><td>900</td></tr></table>",
+  "markdown": [
+   "| Item | Amount | Amount |  |",
+   "| --- | --- | --- | --- |",
+   "| Tax | (12 | ) | (1) |",
+   "| Sales |  | 900 |  |"
+  ]
+ },
+ "k6": {
+  "html": "<table><tr><td>Item</td><td>Sales</td></tr><tr><td>Books</td><td>42</td><td><sup>(1)</sup></td></tr></table>",
+  "markdown": [
+   "| Item | Sales |",
+   "| --- | --- |",
+   "| Books | 42 (1) |"
+  ]
+ },
+ "k7": {
+  "html": "<table><tr><td>Item</td><td>Rate</td></tr><tr><td>Tax</td><td>(12</td><td>)%</td><td><sup>(1)</sup></td></tr></table>",
+  "markdown": [
+   "| Item | Rate |",
+   "| --- | --- |",
+   "| Tax | (12)% (1) |"
+  ]
+ },
+ "k8": {
+  "html": "<table><tr><td>Item</td><td>Sales</td></tr><tr><td>Books</td><td>42</td><td><sup>(<span>1</span>)</sup></td></tr></table>",
+  "markdown": [
+   "| Item | Sales |",
+   "| --- | --- |",
+   "| Books | 42 (1) |"
+  ]
+ }
+}

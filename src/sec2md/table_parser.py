@@ -26,6 +26,7 @@ from sec2md.table_roles import (
     STRIKE_MARKER,
     ZERO_WIDTH_CHARACTERS,
     OriginCell,
+    RowRoles,
     is_complete_number,
     is_currency_marker,
     is_nil_value,
@@ -96,14 +97,11 @@ _SEPARATE_STYLE = re.compile(
     r"|(?:padding|margin)-(?:left|right)\s*:\s*\d*\.?\d*[1-9]",
     re.I,
 )
-# Text raised above its line by its own style. "vertical-align:top" raises only inline text in
-# smaller type (_is_raised): on a block or a cell it only aligns the block.
-_RAISED_STYLE = re.compile(
-    r"vertical-align\s*:\s*super|(?<![\w-])top\s*:\s*-\s*\d*\.?\d*[1-9]", re.I
-)
-_TOP_STYLE = re.compile(r"vertical-align\s*:\s*top", re.I)
-_INLINE_STYLE = re.compile(r"display\s*:\s*inline(?![\w-])", re.I)
-_SMALLER_STYLE = re.compile(r"font-size\s*:\s*[1-9]?\d(?:\.\d+)?%", re.I)
+# The smaller type of a note mark, in percent of the text around it (_is_raised).
+_SMALLER_SIZE = re.compile(r"[1-9]?\d(?:\.\d+)?%")
+_NEGATIVE_LENGTH = re.compile(r"-\s*\d*\.?\d*[1-9]\d*(?:\.\d+)?\s*(?:[a-z]+|%)?", re.I)
+_NOT_RAISED_ALIGNMENT = {"baseline", "sub", "middle", "bottom", "text-bottom", "0"}
+_BLOCK_TAGS = {"p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6"}
 NOTE_MARK = re.compile(r"\(\d{1,2}\)")
 # Struck-through text: a blacklined deletion ("84</font><font>86", 84 struck, 86 inserted).
 _STRIKE_TAGS = {"s", "strike", "del"}
@@ -453,29 +451,46 @@ def extract_cell_text(td: Tag, *, base_url: str | None = None) -> str:
 
 
 def _is_raised(tag: Tag) -> bool:
-    """Whether a tag raises its text above the line, as a footnote reference is set."""
+    """Whether a tag really raises its text above the line, as a footnote reference is set.
 
-    if tag.name == "sup":
+    Only a style with an effect counts, and of two values the last: an offset needs
+    "position:relative", and "vertical-align" moves inline text only. "vertical-align:top"
+    raises inline text in smaller type; on a block it only aligns the block.
+    """
+
+    style: dict[str, str] = {}
+    for declaration in str(tag.get("style") or "").lower().split(";"):
+        name, _, value = declaration.partition(":")
+        style[name.strip()] = value.replace("!important", "").strip()
+    if style.get("position") == "relative" and _NEGATIVE_LENGTH.fullmatch(style.get("top", "")):
         return True
-    style = str(tag.get("style") or "")
-    return bool(
-        _RAISED_STYLE.search(style)
-        or (
-            _TOP_STYLE.search(style)
-            and _INLINE_STYLE.search(style)
-            and _SMALLER_STYLE.search(style)
-        )
+    alignment = style.get("vertical-align", "")
+    display = style.get("display", "block" if tag.name in _BLOCK_TAGS else "inline")
+    if display != "inline":
+        return False
+    if tag.name == "sup":
+        return alignment not in _NOT_RAISED_ALIGNMENT
+    return alignment == "super" or (
+        alignment == "top"
+        and "display" in style
+        and bool(_SMALLER_SIZE.fullmatch(style.get("font-size", "")))
     )
+
+
+def _is_xbrl_number(tag: Tag) -> bool:
+    return tag.name.lower() in ("ix:nonfraction", "ix:fraction")
 
 
 def is_note_mark(td: Tag, text: str) -> bool:
     """Whether a cell holds one raised note mark, "(1)", and nothing else.
 
     Only the raised type tells the mark from a loss of 1, so every visible string of the
-    cell must lie in a ``sup`` or in a tag its style raises.
+    cell must lie in a tag that raises it. A number tagged as XBRL data is an amount.
     """
 
     if not NOTE_MARK.fullmatch(visible_text(text)):
+        return False
+    if td.find(_is_xbrl_number) or td.find_parent(_is_xbrl_number):
         return False
     for string in td.find_all(string=True):
         if isinstance(string, _NON_TEXT_STRINGS) or not visible_text(str(string)):
@@ -602,7 +617,7 @@ def _origin_cells(
 
     return [
         [
-            None if cell is None or cell.is_spanning else OriginCell(cell.text, cell.cell.header)
+            None if cell is None or cell.is_spanning else OriginCell(cell.cell.text, cell.cell.header)
             for cell in row
         ]
         for row in grid
@@ -674,8 +689,6 @@ class Cell:
     header: bool = False  # a th element (R0's explicit header rows)
     node: Optional[Tag] = field(default=None, repr=False, compare=False)
     note_mark: bool = field(default=False, repr=False, compare=False)  # one raised "(1)"
-    note: str = field(default="", repr=False, compare=False)  # the mark written behind this cell
-    joined: bool = field(default=False, repr=False, compare=False)  # a mark written there
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())
@@ -693,7 +706,7 @@ class GridCell:
 
     @property
     def text(self) -> str:
-        return "" if self.is_spanning or self.cell.joined else self.cell.text
+        return self.cell.text if not self.is_spanning else ""
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())
@@ -944,109 +957,101 @@ class TableParser:
                 col += cell.colspan
 
         self.source_grid = self._clean_grid(grid)
-        if self._join_note_marks(self.source_grid):
-            self.source_grid = self._clean_grid(self.source_grid)
         self.roles = row_roles(_origin_cells(self.source_grid))
         self.columns = self._merge_grid(
             self.source_grid, self.roles.header_rows, policy=EXTENDED
         )
+        self.columns = self._join_note_marks(self.source_grid, self.roles, self.columns)
         return self._output_grid()
 
-    def _join_note_marks(self, grid: List[List[Optional[GridCell]]]) -> bool:
-        """Hand each raised note mark in a cell of its own to the figure on its left.
-
-        The mark is kept as the note of the last cell of that figure ("(88", or its ")") and
-        written behind it by _output_grid, so the column merge never sees it. A mark behind
-        words, a row label or another mark stays a cell, and so does one in a heading, or
-        one that stands in place of a figure (_stands_for_a_figure).
-        Returns whether any mark moved.
-        """
-
-        marks = [cell for row in self.cells for cell in row if cell.note_mark]
-        if not marks:
-            return False
-        # The marks are no figures, so they do not make a row of headings a body row.
-        for mark in marks:
-            mark.joined = True
-        roles = row_roles(_origin_cells(grid))
-        for mark in marks:
-            mark.joined = False
-        origins = {
-            row: [
-                (index, slot.cell)
-                for index, slot in enumerate(grid[row])
-                if slot is not None and slot
-            ]
-            for row in range(len(grid))
-            if roles.role(row) == "body"
-        }
-        figure_columns = {
-            index
-            for cells in origins.values()
-            for index, cell in cells
-            if not cell.note_mark and self._is_numeric_fragment(cell.text, policy=EXTENDED)
-        }
-        moves: list[tuple[Cell, Cell]] = []
-        for row, cells in origins.items():
-            for position, (_, mark) in enumerate(cells):
-                if not mark.note_mark:
-                    continue
-                before = position - 1
-                while before >= 0 and _marker_class(cells[before][1].text.strip()) in _CLOSE_SIDE:
-                    before -= 1
-                if before < 0:
-                    continue
-                column, figure = cells[before]
-                if (
-                    column == roles.label_column
-                    or figure.note_mark
-                    or not self._is_numeric_fragment(figure.text, policy=EXTENDED)
-                    or self._stands_for_a_figure(
-                        grid,
-                        roles.header_rows,
-                        row,
-                        mark,
-                        [cell for _, cell in cells[before:position]],
-                        figure_columns,
-                    )
-                ):
-                    continue
-                moves.append((mark, cells[position - 1][1]))
-        for mark, figure in moves:
-            figure.note = mark.text.translate(_ZERO_WIDTH).strip()
-            mark.joined = True
-        return bool(moves)
-
-    def _stands_for_a_figure(
+    def _join_note_marks(
         self,
         grid: List[List[Optional[GridCell]]],
-        header_rows: Sequence[int],
-        row: int,
-        mark: Cell,
-        figure: Sequence[Cell],
-        figure_columns: set[int],
-    ) -> bool:
-        """Whether a mark has a place of its own instead of following the figure's cells.
+        roles: RowRoles,
+        columns: Sequence[OutputColumn],
+    ) -> list[OutputColumn]:
+        """Merge each column of raised note marks into the column of figures on its left.
 
-        It has one in a column that holds figures or has a heading of its own, such as a
-        price not known, and behind such a column left empty in this row or filled by a
-        cell from a row above.
+        This comes after every heading and column is settled, so a mark changes none of
+        them. A column is merged whole or stays as it is (_holds_only_notes).
         """
 
-        place = self._covered(grid[row], mark)
-        written = {index for cell in figure for index in self._covered(grid[row], cell)}
-        between = range(max(written) + 1, place[0])
-        if figure_columns & {*between, *place}:
-            return True
-        if any(
-            slot is not None and visible_text(slot.cell.text)
-            for slot in grid[row][max(written) + 1 : place[0]]
+        joined: list[OutputColumn] = []
+        for column in columns:
+            slots = joined and self._slots_with_notes(grid, roles, joined[-1], column)
+            if slots:
+                figures = joined[-1]
+                joined[-1] = OutputColumn(
+                    figures.owners + column.owners, figures.markers + column.markers, slots
+                )
+            else:
+                joined.append(column)
+        return joined
+
+    def _slots_with_notes(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        roles: RowRoles,
+        figures: OutputColumn,
+        column: OutputColumn,
+    ) -> list[BodySlot] | None:
+        """The figures with the notes of the next column behind them; None if it has more to it.
+
+        Each text of the column must be a raised mark behind a complete figure, with no "%"
+        or ")" still to come, or the ")" or "%" that completes the figure. A mark in place of
+        a figure, a date, words or a figure in any row show that the column has a use of its
+        own. So does a heading that does not stand over the figures too, and without any
+        heading nothing tells a column of notes from one.
+        """
+
+        if roles.label_column in figures.owners or not any(
+            visible_text(cell.text)
+            for row in roles.header_rows
+            for cell in self._header_cells(grid, figures.owners, row)
         ):
-            return True
-        return any(
-            not written & set(self._covered(grid[header], cell))
-            for header in header_rows
-            for cell in self._header_cells(grid, place, header)
+            return None
+        if not all(
+            _contains_cells(
+                self._header_cells(grid, figures.owners, row),
+                self._header_cells(grid, column.owners, row),
+            )
+            for row in roles.header_rows
+        ):
+            return None
+        slots: list[BodySlot] = []
+        marked = False
+        for row, (figure, added) in enumerate(zip(figures.slots, column.slots)):
+            if not added.text:
+                slots.append(figure)
+                continue
+            if not figure.cells or figure.cells[0].note_mark:
+                return None
+            if len(added.cells) == 1 and added.cells[0].note_mark:
+                if not is_complete_number(figure.text) or self._figure_goes_on(grid[row], added):
+                    return None
+                text = f"{figure.text} {added.text}"
+                marked = True
+            elif _marker_class(added.text.strip(), policy=EXTENDED) in _CLOSE_SIDE:
+                text = self._join_structural_text([], figure.text, [added.text], policy=EXTENDED)
+                if not is_complete_number(text):
+                    return None
+            else:
+                return None
+            slots.append(BodySlot(text, figure.cells + added.cells))
+        return slots if marked else None
+
+    @staticmethod
+    def _figure_goes_on(row: Sequence[Optional[GridCell]], mark: BodySlot) -> bool:
+        """Whether the next text behind a mark is a "%" or ")" still open for the figure."""
+
+        at = max(
+            index for index, slot in enumerate(row)
+            if slot is not None and slot.cell is mark.cells[0]
+        )
+        following = next((slot for slot in row[at + 1 :] if slot is not None and slot), None)
+        return (
+            following is not None
+            and _marker_class(following.text.strip(), policy=EXTENDED) in _CLOSE_SIDE
         )
 
     def _should_merge_cells(
@@ -1982,7 +1987,7 @@ class TableParser:
 
     def _output_grid(self) -> List[List[GridCell]]:
         """One row per source row: header rows hold each column's header-cell text, body
-        rows its merged body text with the note marks of its cells behind it."""
+        rows its merged body text."""
 
         header = set(self.roles.header_rows)
         rows: List[List[GridCell]] = []
@@ -1996,11 +2001,7 @@ class TableParser:
                     for column in self.columns
                 ]
             else:
-                slots = [column.slots[row_index] for column in self.columns]
-                texts = [
-                    " ".join([slot.text, *(cell.note for cell in slot.cells if cell.note)])
-                    for slot in slots
-                ]
+                texts = [column.slots[row_index].text for column in self.columns]
             rows.append([GridCell(Cell(text=text)) for text in texts])
         return rows
 

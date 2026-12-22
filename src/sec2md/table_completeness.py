@@ -236,8 +236,11 @@ def cell_text(cell: Tag, hidden: set[int]) -> tuple[str, str]:
     _walk(cell, hidden, pieces, False)
     value = _SPACES.sub(" ", "".join(" " if m else t for t, m in pieces)).strip()
     marks = _SPACES.sub(" ", " ".join(t for t, m in pieces if m)).strip()
-    if not marks and is_note_mark(cell, value):
-        return "", value
+    if not (value and marks):
+        # One raised "(1)", also when its type or its brackets come in several pieces.
+        mark = _SPACES.sub("", value or marks)
+        if is_note_mark(cell, mark):
+            return "", mark
     return value, marks
 
 
