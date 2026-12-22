@@ -314,5 +314,171 @@
    "| --- | --- |",
    "| Books | 42 (1) |"
   ]
+ },
+ "z01-price-heading-later": {
+  "html": "<table><tr><td colspan=\"1\">Period</td><td colspan=\"1\">Shares</td><td></td><td colspan=\"2\">Price</td><td></td></tr><tr><td colspan=\"1\">May</td><td colspan=\"1\">400</td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td></td><td></td></tr><tr><td colspan=\"1\">June</td><td colspan=\"1\">500</td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td></td></tr></table>",
+  "markdown": [
+   "| Period | Shares |  | Price |",
+   "| --- | --- | --- | --- |",
+   "| May | 400 | (1) |  |",
+   "| June | 500 | (2) |  |"
+  ]
+ },
+ "z02-notes-heading-later": {
+  "html": "<table><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Shares</td><td></td><td colspan=\"1\">Vesting</td><td colspan=\"1\">Value</td><td></td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">8,000</td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td colspan=\"1\">512,000</td><td></td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">9,000</td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td colspan=\"1\">612,000</td><td></td></tr></table>",
+  "markdown": [
+   "| Name | Shares |  | Vesting | Value |",
+   "| --- | --- | --- | --- | --- |",
+   "| A. Person | 8,000 | (1) |  | 512,000 |",
+   "| B. Person | 9,000 | (2) |  | 612,000 |"
+  ]
+ },
+ "z03-notes-heading-earlier": {
+  "html": "<table><tr><td colspan=\"1\">Name</td><td colspan=\"2\">Shares</td><td colspan=\"2\">Vesting</td><td colspan=\"1\">Value</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">8,000</td><td colspan=\"3\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td colspan=\"1\">512,000</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">9,000</td><td colspan=\"3\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td colspan=\"1\">612,000</td></tr></table>",
+  "markdown": [
+   "| Name | Shares | Shares | Vesting | Value |",
+   "| --- | --- | --- | --- | --- |",
+   "| A. Person | 8,000 | (1) |  | 512,000 |",
+   "| B. Person | 9,000 | (2) |  | 612,000 |"
+  ]
+ },
+ "z04-two-marks-second-is-price": {
+  "html": "<table><tr><td colspan=\"1\">Period</td><td colspan=\"2\">Shares</td><td></td><td colspan=\"2\">Price</td><td></td></tr><tr><td colspan=\"1\">May</td><td colspan=\"1\">400</td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td></td></tr><tr><td colspan=\"1\">June</td><td colspan=\"1\">500</td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td></td></tr></table>",
+  "markdown": [
+   "| Period | Shares |  | Price |",
+   "| --- | --- | --- | --- |",
+   "| May | 400 (1) | (2) |  |",
+   "| June | 500 (1) | (2) |  |"
+  ]
+ },
+ "z05-percent-behind-two-marks": {
+  "html": "<table><tr><td colspan=\"1\">Item</td><td colspan=\"4\">Rate</td><td></td></tr><tr><td colspan=\"1\">Tax</td><td colspan=\"1\">12</td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td colspan=\"1\">%</td><td></td></tr></table>",
+  "markdown": [
+   "| Item | Rate | Rate | Rate |",
+   "| --- | --- | --- | --- |",
+   "| Tax | 12 | (1) | (2) % |"
+  ]
+ },
+ "z06-shared-heading-vesting": {
+  "html": "<table><tr><td></td><td colspan=\"4\">Option Awards</td><td></td></tr><tr><td colspan=\"1\">Name</td><td colspan=\"1\">Options</td><td colspan=\"2\">Exercise Price</td><td></td><td colspan=\"1\">Value</td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">25,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td></td><td colspan=\"1\">512,000</td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">5,000</td><td colspan=\"1\">41.20</td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td colspan=\"1\">12,000</td></tr></table>",
+  "markdown": [
+   "| Name | Option Awards — Options | Option Awards — Exercise Price | Value |",
+   "| --- | --- | --- | --- |",
+   "| A. Person | 25,000 | 41.20 (1) | 512,000 |",
+   "| B. Person | 5,000 | 41.20 (2) | 12,000 |"
+  ]
+ },
+ "z07-mark-of-next-column": {
+  "html": "<table><tr><td colspan=\"1\">Item</td><td colspan=\"2\">Shares</td><td colspan=\"2\">Price</td><td></td><td></td></tr><tr><td colspan=\"1\">May</td><td colspan=\"1\">400</td><td colspan=\"1\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td colspan=\"1\">$</td><td colspan=\"1\">12.10</td><td></td><td></td></tr><tr><td colspan=\"1\">June</td><td colspan=\"1\">500</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">12.90</td><td></td><td></td></tr></table>",
+  "markdown": [
+   "| Item | Shares | Price |",
+   "| --- | --- | --- |",
+   "| May | 400 (1) | $ 12.10 |",
+   "| June | 500 | $ 12.90 |"
+  ]
+ },
+ "z08-parent-heading-only": {
+  "html": "<table><tr><td></td><td colspan=\"5\">Year Ended December 31,</td><td></td></tr><tr><td></td><td colspan=\"1\">2025</td><td></td><td></td><td colspan=\"2\">Notes</td><td></td></tr><tr><td colspan=\"1\">Rent</td><td colspan=\"1\">400</td><td></td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(1)</span></td><td></td><td></td></tr><tr><td colspan=\"1\">Power</td><td colspan=\"1\">500</td><td></td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td></td></tr></table>",
+  "markdown": [
+   "|  | Year Ended December 31, — 2025 | Year Ended December 31, | Year Ended December 31, — Notes |",
+   "| --- | --- | --- | --- |",
+   "| Rent | 400 | (1) |  |",
+   "| Power | 500 | (2) |  |"
+  ]
+ },
+ "z09-price-missing-in-one-row": {
+  "html": "<table><tr><td colspan=\"1\">Period</td><td colspan=\"1\">Shares</td><td></td><td colspan=\"2\">Average Price</td><td></td></tr><tr><td colspan=\"1\">May ASR</td><td colspan=\"1\">31,521</td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td></td></tr><tr><td colspan=\"1\">June</td><td colspan=\"1\">21,085</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">128.15</td><td></td></tr></table>",
+  "markdown": [
+   "| Period | Shares |  | Average Price |",
+   "| --- | --- | --- | --- |",
+   "| May ASR | 31,521 | (2) |  |",
+   "| June | 21,085 |  | $ 128.15 |"
+  ]
+ },
+ "z10-same-heading-not-shifted": {
+  "html": "<table><tr><td colspan=\"1\">Period</td><td colspan=\"1\">Shares</td><td colspan=\"3\">Average Price</td><td></td></tr><tr><td colspan=\"1\">May ASR</td><td colspan=\"1\">31,521</td><td colspan=\"2\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td><td></td></tr><tr><td colspan=\"1\">June</td><td colspan=\"1\">21,085</td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">128.15</td><td></td></tr></table>",
+  "markdown": [
+   "| Period | Shares | Average Price |",
+   "| --- | --- | --- |",
+   "| May ASR | 31,521 | (2) |",
+   "| June | 21,085 | $ 128.15 |"
+  ]
+ },
+ "z11-spacer-then-mark": {
+  "html": "<table><tr><td colspan=\"1\">Period</td><td colspan=\"2\">Shares</td><td></td><td></td><td colspan=\"2\">Average Price</td></tr><tr><td colspan=\"1\">May ASR</td><td colspan=\"2\">31,521</td><td></td><td colspan=\"3\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td></tr><tr><td colspan=\"1\">June</td><td colspan=\"2\">21,085</td><td></td><td></td><td colspan=\"1\">$</td><td colspan=\"1\">128.15</td></tr></table>",
+  "markdown": [
+   "| Period | Shares |  | Average Price |",
+   "| --- | --- | --- | --- |",
+   "| May ASR | 31,521 | (2) |  |",
+   "| June | 21,085 |  | $ 128.15 |"
+  ]
+ },
+ "z12-mark-spans-all-price-columns": {
+  "html": "<table><tr><td colspan=\"1\">Name</td><td colspan=\"2\">Shares</td><td colspan=\"2\">Expiration</td><td></td></tr><tr><td colspan=\"1\">A. Person</td><td colspan=\"1\">12,500</td><td colspan=\"3\"><span style=\"font-size:6.5pt;position:relative;top:-3.5pt\">(2)</span></td><td></td></tr><tr><td colspan=\"1\">B. Person</td><td colspan=\"1\">9,000</td><td></td><td colspan=\"2\">2/14/2031</td><td></td></tr></table>",
+  "markdown": [
+   "| Name | Shares | Shares | Expiration |",
+   "| --- | --- | --- | --- |",
+   "| A. Person | 12,500 | (2) |  |",
+   "| B. Person | 9,000 |  | 2/14/2031 |"
+  ]
+ },
+ "p2-important": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Movement</td><td>Total</td></tr><tr><td>Cash</td><td>100</td><td><span style=\"position:static!important;position:relative;top:-3pt\">(1)</span></td><td>99</td></tr></table>",
+  "markdown": [
+   "| Item | Movement | Movement | Total |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "p2b-sup-zero": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Movement</td><td>Total</td></tr><tr><td>Cash</td><td>100</td><td><sup style=\"vertical-align:0pt\">(1)</sup></td><td>99</td></tr></table>",
+  "markdown": [
+   "| Item | Movement | Movement | Total |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "p2c-same-offset": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Movement</td><td>Total</td></tr><tr><td><span style=\"position:relative;top:-1pt\">Cash</span></td><td><span style=\"position:relative;top:-1pt\">100</span></td><td><span style=\"position:relative;top:-1pt\">(1)</span></td><td><span style=\"position:relative;top:-1pt\">99</span></td></tr></table>",
+  "markdown": [
+   "| Item | Movement | Movement | Total |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "p2d-same-offset-label-not": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Movement</td><td>Total</td></tr><tr><td>Cash</td><td><span style=\"position:relative;top:-1pt\">100</span></td><td><span style=\"position:relative;top:-1pt\">(1)</span></td><td><span style=\"position:relative;top:-1pt\">99</span></td></tr></table>",
+  "markdown": [
+   "| Item | Movement | Movement | Total |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "p3-rowspan": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Amount</td><td></td></tr><tr><td>A</td><td></td><td rowspan=\"2\" aria-describedby=\"fn\">200</td><td></td></tr><tr><td>B</td><td>100</td><td><sup id=\"fn\">(1)</sup></td></tr></table>",
+  "markdown": [
+   "| Item | Amount |  |",
+   "| --- | --- | --- |",
+   "| A | 200 |  |",
+   "| B | 100 | (1) |"
+  ]
+ },
+ "p5-struck-close": {
+  "html": "<table><tr><td>Item</td><td>Sales</td></tr><tr><td>Books</td><td>120</td><td><sup>(1)</sup></td></tr><tr><td>Margin</td><td>76</td><td>%<s><sup><a href=\"#n\">(2)</a></sup></s></td></tr></table>",
+  "markdown": [
+   "| Item | Sales |  |",
+   "| --- | --- | --- |",
+   "| Books | 120 | (1) |",
+   "| Margin | 76 | % ~~[(2)](#n)~~ |"
+  ]
+ },
+ "p5b-link-close": {
+  "html": "<table><tr><td>Item</td><td>Sales</td></tr><tr><td>Books</td><td>120</td><td><sup>(1)</sup></td></tr><tr><td>Margin</td><td>76</td><td>%<sup><a href=\"#n\">(2)</a></sup></td></tr></table>",
+  "markdown": [
+   "| Item | Sales |  |",
+   "| --- | --- | --- |",
+   "| Books | 120 | (1) |",
+   "| Margin | 76 | % [(2)](#n) |"
+  ]
  }
 }

@@ -29,12 +29,16 @@
     reads `(7,663) (3)`.
   - Only type that is really raised makes a cell a mark: `<sup>`, `vertical-align:super`, a
     relative move up (`position:relative;top:-3.5pt`), or TSMC's smaller inline type aligned
-    to the top of the line. `(3)` in normal type, or tagged as an XBRL number, stays a figure.
+    to the top of the line. `!important`, a move of zero and a tag that lowers the text again
+    count as in a browser. `(3)` in normal type, tagged as an XBRL number, or set in the same
+    type as another text of its row stays a figure.
   - The marks join after every heading and column is settled, so they change none of them. A
     column of marks joins whole or not at all: each mark must stand behind a complete figure,
     and the column may hold nothing else but the `%` or `)` of a figure on its left. It stays
     where it has a heading, a date, a price or words of its own, and in a table without
-    headings: in Apple's share repurchases, `(2)` stands in place of the price.
+    headings: in Apple's share repurchases, `(2)` stands in place of the price. The same
+    holds when the cell of the mark reaches under a heading its figure lacks, or into the next
+    column, and when another figure stands between the two. Links and strikethrough stay.
   - The table completeness check reads such a cell as a note mark, alone or behind its
     figure, so a joined `(2)` is not reported as a lost value of -2.
 

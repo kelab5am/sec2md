@@ -265,6 +265,18 @@ def test_a_reviewed_table_is_written_as_expected(name):
     '<div style="vertical-align:super">(1)</div>',
     '<div style="font-size:85%;vertical-align:top;display:inline"><ix:nonfraction>(1)</ix:nonfraction></div>',
     '<ix:nonfraction sign="-"><sup>(1)</sup></ix:nonfraction>',
+    '<span style="position:static!important;position:relative;top:-3pt">(1)</span>',
+    '<span style="position:relative;top:0 ! important;top:-3pt">(1)</span>',
+    '<span style="position:relative;top:-0.0pt">(1)</span>',
+    '<span style="position:relative;top:-20%">(1)</span>',
+    '<span style="position:relative;top:3pt"><span style="position:relative;top:-3pt">(1)</span></span>',
+    '<sup style="vertical-align:0pt">(1)</sup>',
+    '<sup style="vertical-align:0.0em">(1)</sup>',
+    '<sup style="vertical-align:-2pt">(1)</sup>',
+    '<sup style="vertical-align:initial">(1)</sup>',
+    '<sup style="position:relative;top:4pt">(1)</sup>',
+    '<sup style="position:relative;bottom:-4pt">(1)</sup>',
+    '<sup style="float:left">(1)</sup>',
 ])
 def test_type_that_is_not_really_raised_or_an_amount_as_data_stays_a_figure(raised):
     lines = _lines(
@@ -309,3 +321,92 @@ def test_the_completeness_check_reads_a_mark_in_several_pieces(mark):
     assert (report.failures, report.reported) == ((), ())
     lost = _failures(source, output + "| Books | 42 |")
     assert lost.failures or lost.reported
+
+
+@pytest.mark.parametrize("raised", RAISED)
+@pytest.mark.parametrize("alike", [(0, 1, 2, 3), (1, 2, 3), (2, 3), (1, 2)])
+def test_a_number_set_like_the_figures_of_its_row_is_no_mark(raised, alike):
+    # "{}" in RAISED stands inside brackets, so the same type is put around each text.
+    def set_like_the_mark(text):
+        return raised.replace("({})", text)
+
+    texts = ["Cash", "100", "(1)", "99"]
+    source = "<table>" + _row("Item", (2, "Movement"), "Total") + _row(
+        *(set_like_the_mark(text) if at in alike else text for at, text in enumerate(texts))
+    ) + "</table>"
+    parser = TableParser(BeautifulSoup(source, "lxml").find("table"))
+    assert "| 100 | (1) | 99 |" in parser.md()
+    # A lost "(1)" of such a row is reported as it was before marks joined: as a lost figure,
+    # unless a tag or a style names it a superscript.
+    lost = _failures(source, "| Item | Movement | Total |\n| --- | --- | --- |\n| Cash | 100 | 99 |")
+    assert lost.reported if "sup" in raised else lost.failures
+
+
+def test_a_mark_joins_beside_other_marks_of_its_row():
+    lines = _lines(
+        _row("", (2, "2020"), (2, "2021")),
+        _row("Result", "7,131", "<sup>(2)</sup>", "(7,663)", "<sup>(3)</sup>"),
+    )
+    assert lines[1] == ["Result", "7,131 (2)", "(7,663) (3)"]
+
+
+@pytest.mark.parametrize("width", [2, 3])
+def test_a_mark_under_a_heading_its_figure_lacks_stays(width):
+    # The cell of the mark starts beside "Price" and reaches under it: it stands for the price.
+    lines = _lines(
+        _row("Period", "Shares", "", (2, "Price")),
+        _row("May", "31,521", (width, "<sup>(2)</sup>"), *[""] * (3 - width)),
+        _row("June", "21,085", "", "$", "128.15"),
+    )
+    assert lines == [
+        ["Period", "Shares", "", "Price"],
+        ["May", "31,521", "(2)", ""],
+        ["June", "21,085", "", "$ 128.15"],
+    ]
+
+
+def test_a_mark_does_not_pass_a_figure_that_reaches_down_from_the_row_above():
+    lines = _lines(
+        _row("Item", (2, "Amount"), ""),
+        '<tr><td>A</td><td></td><td rowspan="2">200</td><td></td></tr>',
+        _row("B", "100", "<sup>(1)</sup>"),
+    )
+    assert lines[1:] == [["A", "200", ""], ["B", "100", "(1)"]]
+
+
+@pytest.mark.parametrize("mark", [
+    '<s><sup>(2)</sup></s>', '<sup><a href="#n">(2)</a></sup>',
+    '<s><sup><a href="#n">(2)</a></sup></s>',
+])
+def test_a_mark_behind_a_percent_sign_keeps_its_link_and_its_strikethrough(mark):
+    rows = [_row("Item", "Sales", ""), _row("Books", "120", "<sup>(1)</sup>"),
+            _row("Margin", "76", "%" + mark)]
+    parser = TableParser(BeautifulSoup(f"<table>{''.join(rows)}</table>", "lxml").find("table"))
+    text = parser.md()
+    assert ("~~" in text) == ("<s>" in mark)
+    assert ("](#n)" in text) == ("href" in mark)
+
+
+def test_a_mark_that_reaches_into_the_next_column_of_the_body_stays():
+    # The names of the columns stand in a row of the body here, so no heading tells them apart.
+    lines = _lines(
+        _row("", (5, "As of June 30,")),
+        _row("Item", "Shares", "", "", "Price", ""),
+        _row("May", "31,521", (3, "<sup>(2)</sup>"), ""),
+        _row("June", "21,085", "", "", "128.15", ""),
+    )
+    row = {line[0]: line for line in lines}
+    assert "31,521" in row["May"] and "(2)" in row["May"]
+
+
+def test_a_percent_sign_with_a_mark_in_its_own_cell_stays():
+    # The completeness check reads such a mark as a figure once it stands behind another one.
+    moved = '<span style="position:relative;top:-3pt">(2)</span>'
+    source = "<table>" + _row("Item", "Sales", "") + _row(
+        "Books", "120", "<sup>(1)</sup>"
+    ) + _row("Margin", "76", "%" + moved) + "</table>"
+    soup = BeautifulSoup(source, "lxml")
+    table = soup.find("table")
+    markdown = TableParser(table).md()
+    assert "| 76 | % (2) |" in markdown
+    assert not check_tables(soup, {id(table): markdown}, {}, {}).failures

@@ -20,13 +20,13 @@ from urllib.parse import urljoin
 
 from sec2md.positioned_layout import ABSOLUTE_RE, is_line_fragment, space_between
 from sec2md.quality import _normalized_numbers, normalize_numeric_token
+from sec2md import table_roles
 from sec2md.table_roles import (
     CURRENCY_MARKERS,
     CURRENCY_PATTERN,
     STRIKE_MARKER,
     ZERO_WIDTH_CHARACTERS,
     OriginCell,
-    RowRoles,
     is_complete_number,
     is_currency_marker,
     is_nil_value,
@@ -99,8 +99,8 @@ _SEPARATE_STYLE = re.compile(
 )
 # The smaller type of a note mark, in percent of the text around it (_is_raised).
 _SMALLER_SIZE = re.compile(r"[1-9]?\d(?:\.\d+)?%")
-_NEGATIVE_LENGTH = re.compile(r"-\s*\d*\.?\d*[1-9]\d*(?:\.\d+)?\s*(?:[a-z]+|%)?", re.I)
-_NOT_RAISED_ALIGNMENT = {"baseline", "sub", "middle", "bottom", "text-bottom", "0"}
+_IMPORTANT = re.compile(r"\s*!\s*important\s*$")
+_LENGTH = re.compile(r"([-+]?)(\d+\.?\d*|\.\d+)(?:p[xtc]|r?em|ex|ch|in|[cm]m)?")
 _BLOCK_TAGS = {"p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6"}
 NOTE_MARK = re.compile(r"\(\d{1,2}\)")
 # Struck-through text: a blacklined deletion ("84</font><font>86", 84 struck, 86 inserted).
@@ -450,31 +450,85 @@ def extract_cell_text(td: Tag, *, base_url: str | None = None) -> str:
     return text
 
 
-def _is_raised(tag: Tag) -> bool:
-    """Whether a tag really raises its text above the line, as a footnote reference is set.
-
-    Only a style with an effect counts, and of two values the last: an offset needs
-    "position:relative", and "vertical-align" moves inline text only. "vertical-align:top"
-    raises inline text in smaller type; on a block it only aligns the block.
-    """
+def _style(tag: Tag) -> dict[str, str]:
+    """A tag's own style as it takes effect: the last value, unless one is "!important"."""
 
     style: dict[str, str] = {}
+    important: set[str] = set()
     for declaration in str(tag.get("style") or "").lower().split(";"):
-        name, _, value = declaration.partition(":")
-        style[name.strip()] = value.replace("!important", "").strip()
-    if style.get("position") == "relative" and _NEGATIVE_LENGTH.fullmatch(style.get("top", "")):
-        return True
-    alignment = style.get("vertical-align", "")
-    display = style.get("display", "block" if tag.name in _BLOCK_TAGS else "inline")
-    if display != "inline":
-        return False
-    if tag.name == "sup":
-        return alignment not in _NOT_RAISED_ALIGNMENT
-    return alignment == "super" or (
-        alignment == "top"
-        and "display" in style
-        and bool(_SMALLER_SIZE.fullmatch(style.get("font-size", "")))
-    )
+        name, _, value = (part.strip() for part in declaration.partition(":"))
+        if _IMPORTANT.search(value):
+            important.add(name)
+        elif name in important:
+            continue
+        style[name] = _IMPORTANT.sub("", value)
+    return style
+
+
+def _direction(length: str) -> int | None:
+    """-1, 0 or 1 for a CSS length below, at or above zero; None for anything else."""
+
+    match = _LENGTH.fullmatch(length)
+    if not match:
+        return None
+    return 0 if not float(match[2]) else -1 if match[1] == "-" else 1
+
+
+def _moves_text(tag: Tag) -> int | None:
+    """1 where a tag raises its text above the line, 0 where it leaves it, None if in doubt.
+
+    A relative move and "vertical-align" count only with an effect: "vertical-align" moves
+    inline text, not a block. "vertical-align:top" raises inline text in smaller type. A tag
+    that lowers its text or takes it off the line is in doubt.
+    """
+
+    style = _style(tag)
+    position = style.get("position", "static")
+    if position not in ("static", "relative") or style.keys() & {"float", "transform", "translate"}:
+        return None
+    moved = 0
+    if position == "relative":
+        top = -(_direction(style["top"]) or 0) if "top" in style else 0
+        if top < 0 or style.get("top", "auto") != "auto" and _direction(style["top"]) is None:
+            return None
+        if not top and _direction(style.get("bottom", "0")) != 0:
+            return None
+        moved = top
+    if style.get("display", "block" if tag.name in _BLOCK_TAGS else "inline") != "inline":
+        return moved
+    alignment = style.get("vertical-align", {"sup": "super", "sub": "sub"}.get(tag.name, "baseline"))
+    if alignment == "super" or (
+        alignment in ("top", "text-top")
+        and (
+            tag.name == "sup"
+            or "display" in style
+            and bool(_SMALLER_SIZE.fullmatch(style.get("font-size", "")))
+        )
+    ):
+        return 1
+    if tag.name == "sup" and _direction(alignment) == 1:
+        return 1
+    if alignment in ("baseline", "top", "text-top") or _direction(alignment) == 0:
+        return moved
+    return None
+
+
+def _is_raised(cell: Tag) -> bool:
+    """Whether all visible text of a cell is raised above the line, and nothing lowers it."""
+
+    found = False
+    for string in cell.find_all(string=True):
+        if isinstance(string, _NON_TEXT_STRINGS) or not visible_text(str(string)):
+            continue
+        moves: list[int | None] = []
+        for tag in string.parents:
+            if tag is cell:
+                break
+            moves.append(_moves_text(tag))
+        if None in moves or 1 not in moves:
+            return False
+        found = True
+    return found
 
 
 def _is_xbrl_number(tag: Tag) -> bool:
@@ -484,23 +538,21 @@ def _is_xbrl_number(tag: Tag) -> bool:
 def is_note_mark(td: Tag, text: str) -> bool:
     """Whether a cell holds one raised note mark, "(1)", and nothing else.
 
-    Only the raised type tells the mark from a loss of 1, so every visible string of the
-    cell must lie in a tag that raises it. A number tagged as XBRL data is an amount.
+    Only the raised type tells the mark from a loss of 1. It tells nothing where another
+    text of the row is raised as a whole too: then the row is set that way. A number tagged
+    as XBRL data is an amount.
     """
 
     if not NOTE_MARK.fullmatch(visible_text(text)):
         return False
     if td.find(_is_xbrl_number) or td.find_parent(_is_xbrl_number):
         return False
-    for string in td.find_all(string=True):
-        if isinstance(string, _NON_TEXT_STRINGS) or not visible_text(str(string)):
-            continue
-        for tag in string.parents:
-            if tag is td:
-                return False
-            if _is_raised(tag):
-                break
-    return True
+    row = td.find_parent("tr")
+    return _is_raised(td) and not any(
+        _is_raised(other) and not NOTE_MARK.fullmatch("".join(visible_text(other.get_text()).split()))
+        for other in (row.find_all(["td", "th"], recursive=False) if row else ())
+        if other is not td
+    )
 
 
 def _escape_table_pipes(text: str) -> str:
@@ -1000,7 +1052,7 @@ class TableParser:
     def _join_note_marks(
         self,
         grid: List[List[Optional[GridCell]]],
-        roles: RowRoles,
+        roles: table_roles.RowRoles,
         columns: Sequence[OutputColumn],
     ) -> list[OutputColumn]:
         """Merge each column of raised note marks into the column of figures on its left.
@@ -1024,17 +1076,18 @@ class TableParser:
     def _slots_with_notes(
         self,
         grid: List[List[Optional[GridCell]]],
-        roles: RowRoles,
+        roles: table_roles.RowRoles,
         figures: OutputColumn,
         column: OutputColumn,
     ) -> list[BodySlot] | None:
         """The figures with the notes of the next column behind them; None if it has more to it.
 
         Each text of the column must be a raised mark behind a complete figure, with no "%"
-        or ")" still to come, or the ")" or "%" that completes the figure. A mark in place of
-        a figure, a date, words or a figure in any row show that the column has a use of its
-        own. So does a heading that does not stand over the figures too, and without any
-        heading nothing tells a column of notes from one.
+        or ")" still to come, or the plain ")" or "%" that completes the figure. A mark in
+        place of a figure, a date, words or a figure in any row show that the column has a use
+        of its own. So does a heading that does not stand over the figures too, or a cell that
+        reaches under such a heading (_stands_behind) or into a column with other texts.
+        Without any heading nothing tells a column of notes from one.
         """
 
         if roles.label_column in figures.owners or not any(
@@ -1051,6 +1104,17 @@ class TableParser:
             for row in roles.header_rows
         ):
             return None
+        own = {*figures.owners, *figures.markers, *column.owners, *column.markers}
+        others = {
+            index
+            for index in range(len(grid[0]))
+            if index not in own
+            and any(
+                slots[index] is not None and slots[index].cell.text.strip()
+                for row, slots in enumerate(grid)
+                if row not in roles.header_rows
+            )
+        }
         slots: list[BodySlot] = []
         marked = False
         for row, (figure, added) in enumerate(zip(figures.slots, column.slots)):
@@ -1059,29 +1123,73 @@ class TableParser:
                 continue
             if not figure.cells or figure.cells[0].note_mark:
                 return None
+            if not self._stands_behind(
+                grid, roles.header_rows, row, figure.cells, added.cells, others
+            ):
+                return None
             if len(added.cells) == 1 and added.cells[0].note_mark:
-                if not is_complete_number(figure.text) or self._figure_goes_on(grid[row], added):
+                if not table_roles.is_complete_number(figure.text) or self._figure_goes_on(
+                    grid[row], added
+                ):
                     return None
                 text = f"{figure.text} {added.text}"
                 marked = True
-            elif _marker_class(added.text.strip(), policy=EXTENDED) in _CLOSE_SIDE:
+            elif visible_text(added.text) == added.text and added.text in (")", "%", ")%"):
                 text = self._join_structural_text([], figure.text, [added.text], policy=EXTENDED)
-                if not is_complete_number(text):
+                if not table_roles.is_complete_number(text):
                     return None
             else:
                 return None
             slots.append(BodySlot(text, figure.cells + added.cells))
         return slots if marked else None
 
+    def _stands_behind(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        row: int,
+        figure: Sequence[Cell],
+        added: Sequence[Cell],
+        others: set[int],
+    ) -> bool:
+        """Whether cells follow a figure in its row and stand under none but its headings.
+
+        No other text may stand between them, also none that reaches down from a row above.
+        A mark may start beside a heading, or beside the figures of the next column, and reach
+        that far: then it stands for a value there. The others are the columns with such texts.
+        """
+
+        def covers(cells: Sequence[Cell]) -> list[int]:
+            return [
+                index
+                for index, slot in enumerate(grid[row])
+                if slot is not None and any(slot.cell is cell for cell in cells)
+            ]
+
+        mine, theirs = covers(figure), covers(added)
+        if not mine or not theirs or mine[-1] >= theirs[0] or others & {*theirs}:
+            return False
+        between = (grid[row][index] for index in range(mine[-1] + 1, theirs[0]))
+        if any(slot is not None and slot.cell.text.strip() for slot in between):
+            return False
+        return all(
+            _contains_cells(
+                self._header_cells(grid, mine, header), self._header_cells(grid, theirs, header)
+            )
+            for header in header_rows
+        )
+
     @staticmethod
     def _figure_goes_on(row: Sequence[Optional[GridCell]], mark: BodySlot) -> bool:
-        """Whether the next text behind a mark is a "%" or ")" still open for the figure."""
+        """Whether a "%" or ")" still open for the figure follows a mark and further marks."""
 
         at = max(
             index for index, slot in enumerate(row)
             if slot is not None and slot.cell is mark.cells[0]
         )
-        following = next((slot for slot in row[at + 1 :] if slot is not None and slot), None)
+        following = next(
+            (s for s in row[at + 1 :] if s is not None and s and not s.cell.note_mark), None
+        )
         return (
             following is not None
             and _marker_class(following.text.strip(), policy=EXTENDED) in _CLOSE_SIDE
