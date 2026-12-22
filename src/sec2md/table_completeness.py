@@ -20,7 +20,14 @@ from bs4.element import Comment, Declaration, Doctype, ProcessingInstruction
 from sec2md.chunker.blocks import is_separator_row
 from sec2md.positioned_layout import is_absolute, is_line_fragment, space_between
 from sec2md.quality import _MARKDOWN_LINK_RE, _is_hidden_tag, _normalized_numbers
-from sec2md.table_parser import STRIKE_MARKER, has_descendant, is_struck, marks_struck_text
+from sec2md.table_parser import (
+    NOTE_MARK,
+    STRIKE_MARKER,
+    has_descendant,
+    is_note_mark,
+    is_struck,
+    marks_struck_text,
+)
 from sec2md.xlsx_tables import _header_count, _hidden as _grid_hidden, _visible_text
 
 _BLOCK = {"p", "div", "br", "li", "tr", "table", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"}
@@ -64,11 +71,15 @@ _COMPATIBLE = {
     # A footnote in a cell holding only a close marker or "%" (")%<sup>(3)</sup>") renders
     # after the merged number ("(14)% (3)") or, unmerged, on its own (spec 2026-10-24 D7.4).
     "close_marker": ("text_cell", "numeric_cell", "header_line", "text_rendering"),
+    # A raised "(1)" in a cell of its own renders behind the figure on its left
+    # ("(7,663) (1)") or, behind words or in place of a figure, on its own.
+    "note_mark": ("text_cell", "numeric_cell", "header_line", "text_rendering"),
     "standalone_marker": ("numeric_cell", "header_line", "text_rendering"),
     "value_numeric": ("numeric_cell", "header_line", "text_rendering"),
     "value_text": ("text_cell", "numeric_cell", "header_line", "text_rendering"),
 }
-_CLAIM_ORDER = ("reference", "marker", "close_marker", "standalone_marker", "value_numeric", "value_text")
+_CLAIM_ORDER = ("reference", "marker", "close_marker", "note_mark", "standalone_marker",
+                "value_numeric", "value_text")
 
 
 # --- text and tokens ---------------------------------------------------------------
@@ -225,6 +236,8 @@ def cell_text(cell: Tag, hidden: set[int]) -> tuple[str, str]:
     _walk(cell, hidden, pieces, False)
     value = _SPACES.sub(" ", "".join(" " if m else t for t, m in pieces)).strip()
     marks = _SPACES.sub(" ", " ".join(t for t, m in pieces if m)).strip()
+    if not marks and is_note_mark(cell, value):
+        return "", value
     return value, marks
 
 
@@ -696,6 +709,8 @@ def check_tables(soup, table_outputs: Mapping[int, str], table_pages: Mapping[in
                     marker_kind = "marker"
                 elif _CLOSE.match(value.strip()) or value.strip() == "%":
                     marker_kind = "close_marker"
+                elif NOTE_MARK.fullmatch(marks):
+                    marker_kind = "note_mark"
                 else:
                     marker_kind = "standalone_marker"
                 for token in numbers(marks.replace("(", " (").replace(")", ") ")):

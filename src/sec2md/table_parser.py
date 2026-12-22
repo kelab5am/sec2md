@@ -91,6 +91,15 @@ _SEPARATE_STYLE = re.compile(
     r"|(?:padding|margin)-(?:left|right)\s*:\s*\d*\.?\d*[1-9]",
     re.I,
 )
+# Text raised above its line by its own style. "vertical-align:top" raises only inline text in
+# smaller type (_is_raised): on a block or a cell it only aligns the block.
+_RAISED_STYLE = re.compile(
+    r"vertical-align\s*:\s*super|(?<![\w-])top\s*:\s*-\s*\d*\.?\d*[1-9]", re.I
+)
+_TOP_STYLE = re.compile(r"vertical-align\s*:\s*top", re.I)
+_INLINE_STYLE = re.compile(r"display\s*:\s*inline(?![\w-])", re.I)
+_SMALLER_STYLE = re.compile(r"font-size\s*:\s*[1-9]?\d(?:\.\d+)?%", re.I)
+NOTE_MARK = re.compile(r"\(\d{1,2}\)")
 # Struck-through text: a blacklined deletion ("84</font><font>86", 84 struck, 86 inserted).
 _STRIKE_TAGS = {"s", "strike", "del"}
 _STRIKE_STYLE = re.compile(r"text-decoration(?:-line)?\s*:[^;]*line-through", re.I)
@@ -438,6 +447,42 @@ def extract_cell_text(td: Tag, *, base_url: str | None = None) -> str:
     return text
 
 
+def _is_raised(tag: Tag) -> bool:
+    """Whether a tag raises its text above the line, as a footnote reference is set."""
+
+    if tag.name == "sup":
+        return True
+    style = str(tag.get("style") or "")
+    return bool(
+        _RAISED_STYLE.search(style)
+        or (
+            _TOP_STYLE.search(style)
+            and _INLINE_STYLE.search(style)
+            and _SMALLER_STYLE.search(style)
+        )
+    )
+
+
+def is_note_mark(td: Tag, text: str) -> bool:
+    """Whether a cell holds one raised note mark, "(1)", and nothing else.
+
+    Only the raised type tells the mark from a loss of 1, so every visible string of the
+    cell must lie in a ``sup`` or in a tag its style raises.
+    """
+
+    if not NOTE_MARK.fullmatch(visible_text(text)):
+        return False
+    for string in td.find_all(string=True):
+        if isinstance(string, _NON_TEXT_STRINGS) or not visible_text(str(string)):
+            continue
+        for tag in string.parents:
+            if tag is td:
+                return False
+            if _is_raised(tag):
+                break
+    return True
+
+
 def _escape_table_pipes(text: str) -> str:
     """Escape visible, unescaped pipes without changing Markdown link URLs."""
 
@@ -552,7 +597,7 @@ def _origin_cells(
 
     return [
         [
-            None if cell is None or cell.is_spanning else OriginCell(cell.cell.text, cell.cell.header)
+            None if cell is None or cell.is_spanning else OriginCell(cell.text, cell.cell.header)
             for cell in row
         ]
         for row in grid
@@ -623,6 +668,9 @@ class Cell:
     colspan: int = 1
     header: bool = False  # a th element (R0's explicit header rows)
     node: Optional[Tag] = field(default=None, repr=False, compare=False)
+    note_mark: bool = field(default=False, repr=False, compare=False)  # one raised "(1)"
+    note: str = field(default="", repr=False, compare=False)  # the mark written behind this cell
+    joined: bool = field(default=False, repr=False, compare=False)  # a mark written there
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())
@@ -640,7 +688,7 @@ class GridCell:
 
     @property
     def text(self) -> str:
-        return self.cell.text if not self.is_spanning else ""
+        return "" if self.is_spanning or self.cell.joined else self.cell.text
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())
@@ -781,7 +829,8 @@ class TableParser:
                 rowspan = self._safe_parse_int(td.get('rowspan'))
                 colspan = self._safe_parse_int(td.get('colspan'))
                 row.append(Cell(text=text, rowspan=rowspan, colspan=colspan,
-                                header=td.name == "th", node=td))
+                                header=td.name == "th", node=td,
+                                note_mark=is_note_mark(td, text)))
             if row:
                 rows.append(row)
         if outside_cells:
@@ -868,11 +917,110 @@ class TableParser:
                 col += cell.colspan
 
         self.source_grid = self._clean_grid(grid)
+        if self._join_note_marks(self.source_grid):
+            self.source_grid = self._clean_grid(self.source_grid)
         self.roles = row_roles(_origin_cells(self.source_grid))
         self.columns = self._merge_grid(
             self.source_grid, self.roles.header_rows, policy=EXTENDED
         )
         return self._output_grid()
+
+    def _join_note_marks(self, grid: List[List[Optional[GridCell]]]) -> bool:
+        """Hand each raised note mark in a cell of its own to the figure on its left.
+
+        The mark is kept as the note of the last cell of that figure ("(88", or its ")") and
+        written behind it by _output_grid, so the column merge never sees it. A mark behind
+        words, a row label or another mark stays a cell, and so does one in a heading, or
+        one that stands in place of a figure (_stands_for_a_figure).
+        Returns whether any mark moved.
+        """
+
+        marks = [cell for row in self.cells for cell in row if cell.note_mark]
+        if not marks:
+            return False
+        # The marks are no figures, so they do not make a row of headings a body row.
+        for mark in marks:
+            mark.joined = True
+        roles = row_roles(_origin_cells(grid))
+        for mark in marks:
+            mark.joined = False
+        origins = {
+            row: [
+                (index, slot.cell)
+                for index, slot in enumerate(grid[row])
+                if slot is not None and slot
+            ]
+            for row in range(len(grid))
+            if roles.role(row) == "body"
+        }
+        figure_columns = {
+            index
+            for cells in origins.values()
+            for index, cell in cells
+            if not cell.note_mark and self._is_numeric_fragment(cell.text, policy=EXTENDED)
+        }
+        moves: list[tuple[Cell, Cell]] = []
+        for row, cells in origins.items():
+            for position, (_, mark) in enumerate(cells):
+                if not mark.note_mark:
+                    continue
+                before = position - 1
+                while before >= 0 and _marker_class(cells[before][1].text.strip()) in _CLOSE_SIDE:
+                    before -= 1
+                if before < 0:
+                    continue
+                column, figure = cells[before]
+                if (
+                    column == roles.label_column
+                    or figure.note_mark
+                    or not self._is_numeric_fragment(figure.text, policy=EXTENDED)
+                    or self._stands_for_a_figure(
+                        grid,
+                        roles.header_rows,
+                        row,
+                        mark,
+                        [cell for _, cell in cells[before:position]],
+                        figure_columns,
+                    )
+                ):
+                    continue
+                moves.append((mark, cells[position - 1][1]))
+        for mark, figure in moves:
+            figure.note = mark.text.translate(_ZERO_WIDTH).strip()
+            mark.joined = True
+        return bool(moves)
+
+    def _stands_for_a_figure(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        row: int,
+        mark: Cell,
+        figure: Sequence[Cell],
+        figure_columns: set[int],
+    ) -> bool:
+        """Whether a mark has a place of its own instead of following the figure's cells.
+
+        It has one in a column that holds figures or has a heading of its own, such as a
+        price not known, and behind such a column left empty in this row or filled by a
+        cell from a row above.
+        """
+
+        place = self._covered(grid[row], mark)
+        written = {index for cell in figure for index in self._covered(grid[row], cell)}
+        between = range(max(written) + 1, place[0])
+        if figure_columns & {*between, *place}:
+            return True
+        if any(
+            slot is not None and visible_text(slot.cell.text)
+            for slot in grid[row][max(written) + 1 : place[0]]
+        ):
+            return True
+        return any(
+            not written & set(self._covered(grid[header], cell))
+            for header in header_rows
+            for cell in self._header_cells(grid, place, header)
+        )
 
     def _should_merge_cells(
         self,
@@ -1663,7 +1811,7 @@ class TableParser:
 
     def _output_grid(self) -> List[List[GridCell]]:
         """One row per source row: header rows hold each column's header-cell text, body
-        rows its merged body text."""
+        rows its merged body text with the note marks of its cells behind it."""
 
         header = set(self.roles.header_rows)
         rows: List[List[GridCell]] = []
@@ -1677,7 +1825,11 @@ class TableParser:
                     for column in self.columns
                 ]
             else:
-                texts = [column.slots[row_index].text for column in self.columns]
+                slots = [column.slots[row_index] for column in self.columns]
+                texts = [
+                    " ".join([slot.text, *(cell.note for cell in slot.cells if cell.note)])
+                    for slot in slots
+                ]
             rows.append([GridCell(Cell(text=text)) for text in texts])
         return rows
 

@@ -16,6 +16,19 @@
     under `YoY % Change`; in TSMC's parent-only report, `Total Amount` joined a column that
     held only the bracket of a note.
 
+- A raised note mark in a cell of its own follows the figure on its left.
+  - Alibaba's results give a segment loss as `(7,663)` with a raised `(3)` in the next cell.
+    The mark stood in a column of its own, where nothing told it from a loss of 3. It now
+    reads `(7,663) (3)`.
+  - Only the raised type makes a cell a mark: `<sup>`, `vertical-align:super`, a line moved
+    up (`top:-3.5pt`), or TSMC's smaller inline type aligned to the top of the line. `(3)`
+    in normal type stays a figure.
+  - A mark stays where it is behind words, a row label or another mark, beside a heading,
+    and in a column that holds figures or has a heading of its own: in Apple's share
+    repurchases, `(2)` stands in place of the price.
+  - The table completeness check reads such a cell as a note mark, alone or behind its
+    figure, so a joined `(2)` is not reported as a lost value of -2.
+
 - Struck-through text renders as GFM strikethrough when it holds a letter or digit.
   - Blacklined credit agreements show an amendment as a struck deletion directly followed
     by an underlined insertion, with no whitespace between them. Joined as the source
