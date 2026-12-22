@@ -5,6 +5,7 @@ shows them over each other because one of the two cells is wide enough to reach 
 All tables here are made up.
 """
 
+import pytest
 from bs4 import BeautifulSoup
 
 from sec2md.table_parser import TableParser
@@ -165,7 +166,7 @@ def test_a_label_is_not_joined_to_the_brackets_on_its_left():
 def test_an_amount_is_not_joined_to_the_bracket_column_on_its_left():
     # The ")" of "(Note 1" has a column of its own, and the amounts start in two columns.
     lines = _lines(
-        _row(1, (5, "Market Value"), (3, "")),
+        _row(1, (8, "Market Value")),
         _row(1, (4, "Unit Price"), 1, (3, "")),
         _row((1, "Holdings"), (4, "(US$)"), (3, "Total Amount"), (1, "Pledged")),
         _row((1, "Fund A"), (2, "$"), (1, "-"), 1, (1, "$"), (2, "772,400"), (1, "Nil")),
@@ -255,3 +256,93 @@ def test_a_heading_over_a_wide_range_of_years_joins_it():
         _row((1, "Brands"), (1, "700"), (2, "4 years"), 1),
     )
     assert lines[:2] == [["", "Amount", "Average life"], ["Patents", "1,500", "9 years"]]
+
+
+# --- Without proof the table stays as the older rules write it ---------------------------
+
+
+def test_a_note_number_does_not_take_the_heading_of_the_amount_beside_it():
+    lines = _lines(
+        _row(2, (1, "2025"), 1, (1, "2024")),
+        _row(1, (1, "Note")),
+        _row((1, "Debt"), (2, "1"), (1, "100"), (1, "90")),
+    )
+    assert lines == [["", "Note", "2025", "2024"], ["Debt", "1", "100", "90"]]
+
+
+def test_a_note_number_without_a_heading_does_not_take_the_heading_of_the_amounts():
+    # With and without a heading over all amounts, and with an amount missing beside a number.
+    years = _row(2, (1, "2025"), 1, (1, "2024"))
+    debt = _row((1, "Debt"), (2, "1"), (1, "100"), (1, "90"))
+    loans = _row((1, "Loans"), (2, "12"), 1, (1, "80"))
+    assert _lines(years, debt, loans) == [
+        ["", "", "2025", "2024"], ["Debt", "1", "100", "90"], ["Loans", "12", "", "80"],
+    ]
+    lines = _lines(_row(1, (4, "As of June 30,")), years, debt, loans)
+    heads = dict(zip(lines[1], lines[0]))
+    assert (heads["1"], heads["100"]) == ("As of June 30,", "As of June 30, — 2025")
+
+
+def test_a_number_does_not_take_a_heading_that_has_no_amounts_yet():
+    lines = _lines(
+        _row(2, (1, "2025"), 1, (1, "2024")),
+        _row((1, "Debt"), (2, "1"), 1, (1, "90")),
+        _row((1, "Loans"), (2, "2"), 1, (1, "80")),
+    )
+    assert dict(zip(lines[1], lines[0]))["1"] == ""
+
+
+@pytest.mark.parametrize("text", ["N/A", "n.m.", "Nil", "None", "—", "(a)", "Note 3", "Secured"])
+def test_words_in_a_row_of_the_body_do_not_split_the_column_of_a_year(text):
+    lines = _lines(
+        _row((1, "Account"), (1, "2025"), 2, (1, "2024"), (1, "2023")),
+        _row((1, "Cash"), 1, (2, text)),
+        _row((1, "Bonds"), (1, "140"), 1, (1, "(a)"), (1, "110"), (1, "80")),
+        _row((1, "Loans"), 1, (1, "520"), 1, (1, "500"), (1, "400")),
+    )
+    assert lines == [
+        ["Account", "2025", "", "2024", "2023"],
+        ["Cash", text, "", "", ""],
+        ["Bonds", "140", "(a)", "110", "80"],
+        ["Loans", "520", "", "500", "400"],
+    ]
+
+
+def test_words_over_every_figure_do_not_take_a_figure_away_from_its_year():
+    lines = _lines(
+        _row((1, "Account"), (1, "2025"), 2, (1, "2024"), (1, "2023")),
+        _row((1, "Kind"), (1, "Public"), (2, "Secured"), (1, "Public"), (1, "Public")),
+        _row((1, "Bonds"), (1, "140"), 1, (1, "(a)"), (1, "110"), (1, "80")),
+        _row((1, "Loans"), 1, (1, "520"), 1, (1, "500"), (1, "400")),
+    )
+    row = {line[0]: line for line in lines}
+    assert row["Account"][row["Bonds"].index("140")] == "2025"
+    assert row["Loans"].index("520") in (row["Bonds"].index("140"), row["Kind"].index("Secured"))
+
+
+def test_a_row_of_figures_taken_for_a_heading_heads_nothing():
+    # The older rules read the first row as a second heading row. Its lengths of time are no
+    # headings, so they must not come to stand over the figures of another column as well.
+    lines = _lines(
+        _row((1, "(In millions)"), 2, (2, "East"), (2, "West")),
+        _row((1, "Item A"), 1, (1, "7 years"), 1, (1, "9 years"), 1, (1, "4 years")),
+        _row((1, "Item B"), (2, "142.5"), (2, "149.5"), (2, "156.5")),
+        _row((1, "Item C"), 1, (1, "2 years"), 1, (1, "3 years"), 1, (1, "5 years")),
+    )
+    assert lines[0] == [
+        "(In millions) — Item A", "", "7 years", "East", "East — 9 years", "West", "West — 4 years",
+    ]
+
+
+def test_a_figure_that_cannot_be_placed_keeps_the_heading_it_had():
+    # "8 years" shares its column with a note mark, which does not reach under 2024.
+    lines = _lines(
+        _row((1, "(In thousands)"), 1, (1, "2025"), 2, (1, "2024"), 1),
+        _row((1, "Stores opened"), 1, (1, "120"), (1, "<sup>(1)</sup>"), 1, (1, "98"), 1),
+        _row((1, "Average lease term"), (2, "9 years"), 1, (2, "8 years"), 1),
+    )
+    assert lines == [
+        ["(In thousands)", "2025", "", "2024"],
+        ["Stores opened", "120", "(1)", "98"],
+        ["Average lease term", "9 years", "8 years", ""],
+    ]

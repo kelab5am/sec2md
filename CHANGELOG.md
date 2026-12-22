@@ -9,12 +9,16 @@
     gave `$ 0.75 – 0.83` no heading and moved every year one figure to the right. In its
     10-Q, six-month revenue stood under a bare `2022`, beside an empty column headed
     `Six Months Ended December 31, — 2022`.
-  - A heading now joins the figures that reach it, when no row holds text in both columns,
+  - A heading now joins the amounts that reach it, when no row holds text in both columns,
     the headings fit together, and the heading does not head another figure.
   - A label above the first figures that starts before its figures stays with them. In
     Alibaba's results, `US$ (1)` joined the `RMB` column, so the US dollar amounts stood
     under `YoY % Change`; in TSMC's parent-only report, `Total Amount` joined a column that
     held only the bracket of a note.
+  - The new layout counts only when it is proved for the whole table: every heading a figure
+    gains stands over it, and every heading it loses does not and gives way to one that does.
+    Otherwise the table is written as before. The number of a note, `N/A` or a dash proves
+    nothing.
 
 - A raised note mark in a cell of its own follows the figure on its left.
   - Alibaba's results give a segment loss as `(7,663)` with a raised `(3)` in the next cell.

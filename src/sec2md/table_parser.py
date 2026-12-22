@@ -26,6 +26,11 @@ from sec2md.table_roles import (
     STRIKE_MARKER,
     ZERO_WIDTH_CHARACTERS,
     OriginCell,
+    is_complete_number,
+    is_currency_marker,
+    is_nil_value,
+    is_period_text,
+    is_year_like,
     row_roles,
     visible_text,
 )
@@ -695,6 +700,28 @@ class GridCell:
 
     def __repr__(self) -> str:
         return f"GridCell(cell={self.cell!r}, is_spanning={self.is_spanning})"
+
+
+# An amount, not the number of a note: digits with a separator, a "%" or a currency sign, three
+# digits, or a length of time.
+_AMOUNT = re.compile(
+    rf"\d[.,]\d|\d{{3}}|\d\)?\s*%|{CURRENCY_PATTERN}\W*\d|\d\s*(?:years?|months?|days?)\b", re.I
+)
+_LENGTH_OF_TIME = re.compile(
+    r"\d+(?:\.\d+)?(?:\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)?\s*(?:years?|months?|days?)", re.I
+)
+_NOTE_NUMBER = re.compile(r"\W*notes?\W*\d+\W*", re.I)
+# Words that stand in place of a figure, so they are no label over a column.
+_NO_LABEL = re.compile(r"n\W*/?\W*(?:a|m)\W*|nil|none|notes?\W*\d+\W*|\W*\w\W*", re.I)
+
+
+def _is_amount(text: str) -> bool:
+    """Whether a text is one amount or range of amounts, and not possibly a note's number."""
+
+    text = visible_text(text)
+    return bool(
+        _AMOUNT.search(text) and (is_complete_number(text) or _LENGTH_OF_TIME.fullmatch(text))
+    )
 
 
 @dataclass(frozen=True)
@@ -1489,8 +1516,9 @@ class TableParser:
         column: OutputColumn,
         *,
         policy: StructuralPolicy,
+        by_width: bool = False,
     ) -> bool:
-        """R2: may column merge into the group on its left?"""
+        """R2: may column merge into the group on its left? by_width adds the width exception."""
 
         header = set(header_rows)
         body_rows = [row for row in range(len(grid)) if row not in header]
@@ -1515,7 +1543,9 @@ class TableParser:
             return True
         if self._marker_exception(grid, header_rows, body_rows, group, column, policy=policy):
             return True
-        return self._figures_reach_heading(grid, header_rows, body_rows, group, column)
+        return by_width and self._figures_reach_heading(
+            grid, header_rows, body_rows, group, column
+        )
 
     @staticmethod
     def _covered(row: Sequence[Optional[GridCell]], cell: Cell) -> list[int]:
@@ -1536,11 +1566,12 @@ class TableParser:
         """R2's width exception: the group's figures stand under the column's heading.
 
         A filing may start a heading in a later source column than its figure ("0.75 – 0.83"
-        in columns 4 to 6 under "2025" in column 6). Every body cell of the group must reach
-        the column, at least one must hold a digit, and no row may hold text in both. The
-        headings must fit together: in each header row one side holds the other's cells. A
-        heading the group gains must not head another figure to the right, unless a lower
-        heading already spans both. A group holding R0's label column never qualifies.
+        in columns 4 to 6 under "2025" in column 6). The group must hold amounts and nothing
+        else (_AMOUNT: a lone "1" may be the number of a note), each of its body cells must
+        reach the column, and no row may hold text in both. The column must have every heading
+        the group has. A heading the group gains must not head another figure to the right,
+        unless a lower heading already spans both. A group holding R0's label column never
+        qualifies.
         """
 
         if self._label_column(grid, policy=EXTENDED) in group.owners:
@@ -1554,7 +1585,11 @@ class TableParser:
                 return False
             if not any(column.owners[0] in self._covered(grid[row], cell) for cell in mine.cells):
                 return False
-            reaching = reaching or any(character.isdigit() for character in mine.text)
+            text = visible_text(mine.text)
+            if _is_amount(text):
+                reaching = True
+            elif not (is_complete_number(text) or is_nil_value(text) or is_currency_marker(text)):
+                return False
         if not reaching:
             return False
 
@@ -1562,7 +1597,7 @@ class TableParser:
         for row in reversed(header_rows):
             left = self._header_cells(grid, group.owners, row)
             right = self._header_cells(grid, column.owners, row)
-            if not (_contains_cells(left, right) or _contains_cells(right, left)):
+            if not _contains_cells(right, left):
                 return False
             gained = [cell for cell in right if not _contains_cells(left, [cell])]
             if not shared and any(
@@ -1644,43 +1679,6 @@ class TableParser:
                     return True
         return False
 
-    def _heads_the_next_figures(
-        self,
-        grid: List[List[Optional[GridCell]]],
-        header_rows: Sequence[int],
-        group: OutputColumn,
-        column: OutputColumn,
-        following: Sequence[OutputColumn],
-        *,
-        policy: StructuralPolicy,
-    ) -> bool:
-        """Whether joining words on its left would take a heading from the figures behind it.
-
-        A heading may start one column before its figures, over the end of a wide text
-        ("Series 2 notes"). Its column, without body text of its own, then merges with the
-        next one that holds some; once it has joined the words, it no longer can. A group of
-        figures alone ("0.75 – 0.83") is what the heading stands over, and takes it.
-        """
-
-        if any(slot.text for slot in column.slots) or not any(
-            character.isalpha() for slot in group.slots for character in visible_text(slot.text)
-        ) or not any(
-            self._header_cells(grid, column.owners, row) for row in header_rows
-        ):
-            return False
-        end = next(
-            (n for n, other in enumerate(following, 1) if any(slot.text for slot in other.slots)),
-            None,
-        )
-        if end is None:
-            return False
-        reached = following[:end]
-        return self._merges_through(
-            grid, header_rows, column, reached, policy=policy
-        ) and not self._merges_through(
-            grid, header_rows, self._merged_column(group, column), reached, policy=policy
-        )
-
     def _label_rows(
         self,
         grid: List[List[Optional[GridCell]]],
@@ -1714,7 +1712,9 @@ class TableParser:
         """Whether the columns merge into the group one after the other."""
 
         for column in columns:
-            if not self._merge_allowed(grid, header_rows, group, column, policy=policy):
+            if not self._merge_allowed(
+                grid, header_rows, group, column, policy=policy, by_width=True
+            ):
                 return False
             group = self._merged_column(group, column)
         return True
@@ -1781,27 +1781,198 @@ class TableParser:
         *,
         policy: StructuralPolicy,
     ) -> list[OutputColumn]:
-        """The careful marker merge, then the left-to-right legacy merge under R1 and R2."""
+        """The careful marker merge, then the left-to-right legacy merge under R1 and R2.
+
+        The merge by where cells stand over each other counts only when it is proved for the
+        whole table (_proved_by_place). Otherwise the table is laid out without it.
+        """
 
         if not grid or not grid[0]:
             return []
-        merged: list[OutputColumn] = []
         columns = self._structural_columns(grid, header_rows, policy=policy)
+        plain = self._merge_columns(grid, header_rows, columns, policy=policy)
+        by_width = self._merge_columns(grid, header_rows, columns, policy=policy, by_width=True)
+        if self._proved_by_place(grid, header_rows, plain, by_width, policy=policy):
+            return by_width
+        return plain
+
+    def _merge_columns(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        columns: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+        by_width: bool = False,
+    ) -> list[OutputColumn]:
+        """Merge the columns from left to right, with or without the rules on width."""
+
+        merged: list[OutputColumn] = []
         for index, column in enumerate(columns):
             if (
                 merged
-                and self._merge_allowed(grid, header_rows, merged[-1], column, policy=policy)
-                and not self._belongs_to_the_right(
-                    grid, header_rows, merged[-1], column, columns[index + 1 :], policy=policy
+                and self._merge_allowed(
+                    grid, header_rows, merged[-1], column, policy=policy, by_width=by_width
                 )
-                and not self._heads_the_next_figures(
-                    grid, header_rows, merged[-1], column, columns[index + 1 :], policy=policy
+                and not (
+                    by_width
+                    and self._belongs_to_the_right(
+                        grid, header_rows, merged[-1], column, columns[index + 1 :], policy=policy
+                    )
                 )
             ):
                 merged[-1] = self._merged_column(merged[-1], column)
             else:
                 merged.append(column)
         return merged
+
+    def _proved_by_place(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        plain: Sequence[OutputColumn],
+        by_width: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether the merge by width only puts figures under the headings they stand under.
+
+        Checked for every body cell against the plain merge. A heading it gains must stand
+        over it and be no amount (a row of figures taken for a heading). A heading it loses
+        must not stand over it, and must give way to another that does: a
+        heading of the header rows, or a label of a proved row of labels (_heading_labels),
+        which never takes the place of a period or of the only heading. The texts of a slot
+        stay together, and only a proved row of labels splits a column that held text.
+        """
+
+        if [column.owners for column in plain] == [column.owners for column in by_width]:
+            return True
+        header = set(header_rows)
+        body_rows = [row for row in range(len(grid)) if row not in header]
+        labels = self._heading_labels(grid, body_rows, by_width, policy=policy)
+
+        def headings(column: OutputColumn) -> list[Cell]:
+            return [
+                cell for row in header_rows for cell in self._header_cells(grid, column.owners, row)
+            ]
+
+        above = [headings(column) for column in by_width]
+        place = {
+            (row, id(cell)): index
+            for index, column in enumerate(by_width)
+            for row in body_rows
+            for cell in column.slots[row].cells
+        }
+        for column in plain:
+            old = headings(column)
+            split: set[int] = set()
+            for row in body_rows:
+                cells = column.slots[row].cells
+                if not cells or row in labels:
+                    continue
+                places = {place.get((row, id(cell))) for cell in cells}
+                index = places.pop()
+                if places or index is None or not self._same_or_rejoined(
+                    cells, by_width[index].slots[row].cells
+                ):
+                    return False
+                split.add(index)
+                under = {at for cell in cells for at in self._covered(grid[row], cell)}
+
+                def stands_over(heading: Cell, rows: Sequence[int]) -> bool:
+                    return any(under & {*self._covered(grid[r], heading)} for r in rows)
+
+                gained = [cell for cell in above[index] if not _contains_cells(old, [cell])]
+                lost = [cell for cell in old if not _contains_cells(above[index], [cell])]
+                if any(
+                    _is_amount(cell.text) or not stands_over(cell, header_rows) for cell in gained
+                ) or any(
+                    stands_over(cell, header_rows) for cell in lost
+                ):
+                    return False
+                if lost and not gained and (
+                    not above[index]
+                    or any(is_year_like(cell.text) or is_period_text(cell.text) for cell in lost)
+                    or not any(
+                        stands_over(cell, [label]) and not _NOTE_NUMBER.fullmatch(cell.text)
+                        for label in labels
+                        for cell in by_width[index].slots[label].cells
+                    )
+                ):
+                    return False
+            if len(split) > 1 and not any(
+                self._labels_differ(grid, [by_width[index] for index in split], row)
+                for row in labels
+            ):
+                return False
+        return True
+
+    def _labels_differ(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        columns: Sequence[OutputColumn],
+        row: int,
+    ) -> bool:
+        """Whether no label of the row stands over two of the columns."""
+
+        over = [self._header_cells(grid, column.owners, row) for column in columns]
+        return not any(
+            _contains_cells(others, [cell])
+            for index, cells in enumerate(over)
+            for others in over[index + 1 :]
+            for cell in cells
+        )
+
+    @staticmethod
+    def _same_or_rejoined(cells: Sequence[Cell], slot: Sequence[Cell]) -> bool:
+        """Whether a slot holds just these cells, or a currency sign and the figure behind it."""
+
+        if len(slot) == len(cells):
+            return True
+        texts = [visible_text(cell.text) for cell in slot]
+        return (
+            len(texts) == 2
+            and is_currency_marker(texts[0])
+            and (is_complete_number(texts[1]) or is_nil_value(texts[1]))
+        )
+
+    def _heading_labels(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        body_rows: Sequence[int],
+        columns: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> list[int]:
+        """The body rows that are proved to hold headings: a label over every column of amounts.
+
+        The row stands above the first figure, and each column that holds an amount further
+        down has a label of its own there. "N/A", a dash or the number of a note is none.
+        """
+
+        label_column = self._label_column(grid, policy=policy)
+        rows: list[int] = []
+        for row in self._label_rows(grid, body_rows, policy=policy):
+            texts = [
+                " ".join(
+                    visible_text(cell.text)
+                    for cell in self._header_cells(grid, column.owners, row)
+                )
+                for column in columns
+                if label_column not in column.owners
+                and any(
+                    _AMOUNT.search(visible_text(column.slots[below].text))
+                    for below in body_rows
+                    if below > row
+                )
+            ]
+            if len(texts) > 1 and all(
+                text == "%"
+                or (any(map(str.isalpha, text)) and not _NO_LABEL.fullmatch(text))
+                for text in texts
+            ):
+                rows.append(row)
+        return rows
 
     def column_header_cells(self, index: int) -> list[list[Cell]]:
         """Per header-zone row, the distinct header cells of an output column's owners."""
