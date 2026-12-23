@@ -313,11 +313,16 @@ def test_the_end_of_a_figure_joins_it_with_the_marks_of_its_column():
     ]
 
 
-@pytest.mark.parametrize("mark", ["<sup>(<span>1</span>)</sup>", "<sup>(</sup><sup>1</sup><sup>)</sup>"])
-def test_the_completeness_check_reads_a_mark_in_several_pieces(mark):
+@pytest.mark.parametrize(("mark", "line"), [
+    ("<sup>(<span>1</span>)</sup>", "| Books | 42 (1) |"),
+    ("<sup>(</sup><sup>1</sup><sup>)</sup>", "| Books | 42 | ( 1 ) |"),
+])
+def test_the_completeness_check_reads_a_mark_in_several_pieces(mark, line):
     source = "<table>" + _row("Item", "Sales", "") + _row("Books", "42", mark) + "</table>"
     output = "| Item | Sales |\n| --- | --- |\n"
-    report = _failures(source, output + "| Books | 42 (1) |")
+    written = TableParser(BeautifulSoup(source, "lxml").find("table")).md()
+    assert written.splitlines()[-1] == line
+    report = _failures(source, written)
     assert (report.failures, report.reported) == ((), ())
     lost = _failures(source, output + "| Books | 42 |")
     assert lost.failures or lost.reported
@@ -410,3 +415,90 @@ def test_a_percent_sign_with_a_mark_in_its_own_cell_stays():
     markdown = TableParser(table).md()
     assert "| 76 | % (2) |" in markdown
     assert not check_tables(soup, {id(table): markdown}, {}, {}).failures
+
+
+@pytest.mark.parametrize(("size", "loss"), [
+    ("", '<span style="position:relative;top:-0.5pt">(1)</span>'),
+    ("", '<span style="position:relative;top:-3pt">(1)</span>'),
+    ("", '<span style="position:relative;bottom:1pt">(1)</span>'),
+    ("", '<span style="vertical-align:super">(1)</span>'),
+    ("", '<span style="font-size:10pt;position:relative;top:-1pt">(1)</span>'),
+    ("font-size:10pt", '<span style="font-size:10pt;position:relative;top:-1pt">(1)</span>'),
+    ("font-size:10pt", '<span style="font-size:9.5pt;position:relative;top:-1pt">(1)</span>'),
+    ("font-size:10pt", '<sup style="font-size:10pt">(1)</sup>'),
+    ("font-size:8pt", '<span style="position:relative;top:-1pt">(1)</span>'),
+    ("font-size:7pt", '<span style="font-size:6.5pt;position:relative;top:-1pt">(1)</span>'),
+    ("font:7pt Arial", '<span style="font-size:6.5pt;position:relative;top:-1pt">(1)</span>'),
+    ("font-size:small", '<span style="font-size:6.5pt;position:relative;top:-1pt">(1)</span>'),
+    ("font-size:85%", '<span style="font-size:85%;position:relative;top:-0.5pt">(1)</span>'),
+    ("font-size:10pt", '<sup style="font:10pt Arial">(1)</sup>'),
+    ("font-size:10pt", '<sup><span style="font:10pt Arial">(1)</span></sup>'),
+    ("font-size:10pt", '<sup><font size="2">(1)</font></sup>'),
+])
+def test_a_loss_moved_up_in_the_size_of_its_row_stays_a_number(size, loss):
+    lines = _lines(
+        _row("Item", (2, "Changes"), "Net"),
+        _row("Cash", f'<span style="{size}">100</span>', loss, f'<span style="{size}">99</span>'),
+    )
+    assert lines[1] == ["Cash", "100", "(1)", "99"]
+
+
+@pytest.mark.parametrize("page", ["<style>td {{font-size:9pt}}</style>{}", '<div class="small">{}</div>'])
+def test_a_size_that_a_stylesheet_may_set_proves_no_smaller_type(page):
+    loss = '<span style="font-size:9pt;position:relative;top:-1pt">(1)</span>'
+    source = "<table>" + _row("Item", (2, "Changes"), "Net") + _row("Cash", "100", loss, "99") + "</table>"
+    markdown = TableParser(BeautifulSoup(page.format(source), "lxml").find("table")).md()
+    assert "| Cash | 100 | (1) | 99 |" in markdown
+
+
+@pytest.mark.parametrize("mark", [
+    '<span style="font-size:6.5pt;position:relative;top:-3.5pt">(1)</span>',
+    '<sup style="font-size:7.5pt;vertical-align:top">(1)</sup>',
+    '<sup style="font-size:85%;vertical-align:top">(1)</sup>',
+    "<sup>(1)</sup>",
+])
+def test_a_mark_in_smaller_type_than_its_row_still_joins(mark):
+    size = '<span style="font-size:10pt">{}</span>'
+    lines = _lines(
+        _row("Item", (2, "Changes"), "Net"),
+        _row(size.format("Cash"), size.format("100"), mark, size.format("99")),
+    )
+    assert lines[1] == ["Cash", "100 (1)", "99"]
+
+
+@pytest.mark.parametrize("rows", ["2", "0"])  # "0" reaches down to the end of the table
+@pytest.mark.parametrize("place", ["top", "middle", "bottom"])
+def test_a_mark_beside_two_rows_joins_neither(place, rows):
+    source = (
+        "<table>" + _row("Item", "Sales", "") + "<tr><td>East</td><td>100</td>"
+        f'<td rowspan="{rows}" style="vertical-align:{place}"><sup>(1)</sup></td></tr>'
+        + "<tr><td>West</td><td>200</td></tr></table>"
+    )
+    markdown = TableParser(BeautifulSoup(source, "lxml").find("table")).md()
+    assert "| East | 100 | (1) |" in markdown
+
+
+@pytest.mark.parametrize("headings", [("Gains", "Losses"), ("Shares", "Price")])
+@pytest.mark.parametrize("raised", [
+    '<span style="position:relative;top:-1pt">(1)</span>',
+    '<span style="font-size:6.5pt;position:relative;top:-3.5pt">(1)</span>',
+])
+def test_a_lost_number_under_its_own_heading_is_a_failure(headings, raised):
+    # The mark does not join here, so the check reads the cell as it did before marks joined.
+    source = "<table>" + _row("Item", *headings, "Total") + _row("Cash", "100", raised, "99") + "</table>"
+    head = "| Item | {} | {} | Total |\n| --- | --- | --- | --- |\n".format(*headings)
+    kept = _failures(source, head + "| Cash | 100 | (1) | 99 |")
+    assert (kept.failures, kept.reported) == ((), ())
+    lost = _failures(source, head + "| Cash | 100 |  | 99 |")
+    assert lost.failures == ("table 1: missing -1 x1 [body] (total 1)",)
+    assert lost.reported == ()
+
+
+@pytest.mark.parametrize("raised", ["<sup>{}</sup>", '<span style="font-size:6.5pt;position:relative;top:-3.5pt">{}</span>'])
+@pytest.mark.parametrize("tag", ["ix:nonfraction", "nonfraction", "ix:fraction", "fraction"])
+def test_a_number_tagged_as_data_is_no_mark_with_or_without_a_prefix(raised, tag):
+    lines = _lines(
+        _row("Item", (2, "Changes"), "Net"),
+        _row("Cash", "100", raised.format(f'(<{tag} sign="-">1</{tag}>)'), "99"),
+    )
+    assert "".join(lines[1][2].split()) == "(1)" and lines[1][1] == "100"

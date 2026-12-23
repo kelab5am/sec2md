@@ -15,6 +15,7 @@ from bs4.element import (
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import lru_cache
+from itertools import takewhile
 from typing import Callable, List, Literal, Optional, Sequence, cast
 from urllib.parse import urljoin
 
@@ -99,6 +100,11 @@ _SEPARATE_STYLE = re.compile(
 )
 # The smaller type of a note mark, in percent of the text around it (_is_raised).
 _SMALLER_SIZE = re.compile(r"[1-9]?\d(?:\.\d+)?%")
+# Small type: note marks are set in 75% or 85% of the type around them, or, where a filing
+# gives both sizes, in three quarters of it at most ("5.25pt" beside "7pt").
+_SMALL_PERCENT = 85
+_SMALL_SHARE = 0.8
+_TYPE_SIZE = re.compile(r"(\d+\.?\d*|\.\d+)(pt|px)")
 _IMPORTANT = re.compile(r"\s*!\s*important\s*$")
 _LENGTH = re.compile(r"([-+]?)(\d+\.?\d*|\.\d+)(?:p[xtc]|r?em|ex|ch|in|[cm]m)?")
 _BLOCK_TAGS = {"p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6"}
@@ -531,16 +537,94 @@ def _is_raised(cell: Tag) -> bool:
     return found
 
 
+def _type_size(string: NavigableString) -> float | None:
+    """The type size of a text in points, None if in doubt; 12 where nothing sets one."""
+
+    root: Tag | None = None
+    classes = False
+    for root in string.parents:
+        style = _style(root)
+        if "font-size" in style:
+            size = _TYPE_SIZE.fullmatch(style["font-size"])
+            return float(size[1]) * (0.75 if size[2] == "px" else 1) if size else None
+        if _sets_other_size(root):
+            return None
+        classes = classes or bool(root.get("class"))
+    # A class or a stylesheet may set the size too.
+    return None if classes or root is None or root.find("style") else 12
+
+
+def _sets_other_size(tag: Tag) -> bool:
+    """Whether a tag sets a type size in a way that is not read: "font:9pt Arial", <small>."""
+
+    return (
+        "font" in _style(tag)
+        or tag.name in ("small", "big")
+        or tag.name == "font" and bool(tag.get("size"))
+    )
+
+
+def _is_in_small_type(cell: Tag, row: Tag) -> bool:
+    """Whether all text of a cell is set clearly smaller than the text on the line in its row.
+
+    A <sup> without a size of its own is smaller. Text moved up in the size of its row is a
+    number that is set a little higher, not a note mark.
+    """
+
+    def visible(within: Tag) -> list[NavigableString]:
+        return [
+            string for string in within.find_all(string=True)
+            if not isinstance(string, _NON_TEXT_STRINGS) and visible_text(str(string))
+        ]
+
+    def moved(string: NavigableString, within: Tag) -> bool:
+        return any(_moves_text(tag) == 1 for tag in takewhile(lambda tag: tag is not within, string.parents))
+
+    others = [
+        _type_size(string)
+        for other in row.find_all(["td", "th"], recursive=False)
+        if other is not cell
+        for string in visible(other)
+        if not moved(string, other)
+    ]
+    for string in visible(cell):
+        own = next(
+            (
+                tag for tag in takewhile(lambda tag: tag is not cell, string.parents)
+                if tag.name == "sup" or "font-size" in _style(tag) or _sets_other_size(tag)
+            ),
+            None,
+        )
+        if own is None:
+            return False
+        size = _style(own).get("font-size")
+        if size is None:
+            if _sets_other_size(own):
+                return False
+            continue
+        if size.endswith("%"):
+            # A row that is set in such a share as a whole says nothing, so no size may be in doubt.
+            if None in others or not _SMALLER_SIZE.fullmatch(size) or float(size[:-1]) > _SMALL_PERCENT:
+                return False
+            continue
+        points = _type_size(string)
+        if points is None or not others or any(
+            other is None or points > other * _SMALL_SHARE for other in others
+        ):
+            return False
+    return True
+
+
 def _is_xbrl_number(tag: Tag) -> bool:
-    return tag.name.lower() in ("ix:nonfraction", "ix:fraction")
+    return tag.name.lower() in ("ix:nonfraction", "ix:fraction", "nonfraction", "fraction")
 
 
 def is_note_mark(td: Tag, text: str) -> bool:
     """Whether a cell holds one raised note mark, "(1)", and nothing else.
 
-    Only the raised type tells the mark from a loss of 1. It tells nothing where another
-    text of the row is raised as a whole too: then the row is set that way. A number tagged
-    as XBRL data is an amount.
+    Only raised and smaller type tells the mark from a loss of 1. It tells nothing where
+    another text of the row is raised as a whole too: then the row is set that way. A number
+    tagged as XBRL data is an amount.
     """
 
     if not NOTE_MARK.fullmatch(visible_text(text)):
@@ -548,11 +632,24 @@ def is_note_mark(td: Tag, text: str) -> bool:
     if td.find(_is_xbrl_number) or td.find_parent(_is_xbrl_number):
         return False
     row = td.find_parent("tr")
-    return _is_raised(td) and not any(
+    if row is None or not _is_raised(td) or not _is_in_small_type(td, row):
+        return False
+    return not any(
         _is_raised(other) and not NOTE_MARK.fullmatch("".join(visible_text(other.get_text()).split()))
-        for other in (row.find_all(["td", "th"], recursive=False) if row else ())
+        for other in row.find_all(["td", "th"], recursive=False)
         if other is not td
     )
+
+
+def joined_note_marks(table: Tag) -> set[int]:
+    """The ids of the cells whose note mark the table's layout joins to the figure before it."""
+
+    if not any(
+        is_note_mark(cell, "".join(visible_text(cell.get_text()).split()))
+        for cell in table.find_all(["td", "th"])
+    ):
+        return set()
+    return TableParser(table).joined_marks
 
 
 def _escape_table_pipes(text: str) -> str:
@@ -904,6 +1001,8 @@ class TableParser:
         # or th, kept empty when every cell is grid-hidden) is no longer a row. Such a table
         # is never a list table, and its grid is sized by placement.
         self._folds_a_table_outside_cells = False
+        # The ids of the source cells whose note mark joined a figure (_join_note_marks).
+        self.joined_marks: set[int] = set()
 
         self.cells = self._extract_cells()
         self.grid = self._create_grid()
@@ -1068,6 +1167,9 @@ class TableParser:
             slots = joined and self._slots_with_notes(grid, roles, joined[-1], column)
             if slots:
                 figures = joined[-1]
+                self.joined_marks.update(
+                    id(cell.node) for slot in column.slots for cell in slot.cells if cell.note_mark
+                )
                 joined[-1] = OutputColumn(
                     figures.owners + column.owners, figures.markers + column.markers, slots
                 )
@@ -1125,6 +1227,8 @@ class TableParser:
                 continue
             if not figure.cells or figure.cells[0].note_mark:
                 return None
+            if any(cell.rowspan != 1 for cell in added.cells):
+                return None  # it stands beside several rows, and nothing tells which is meant
             if not self._stands_behind(
                 grid, roles.header_rows, row, figure.cells, added.cells, others
             ):

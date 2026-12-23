@@ -480,5 +480,46 @@
    "| Books | 120 | (1) |",
    "| Margin | 76 | % [(2)](#n) |"
   ]
+ },
+ "q2-loss-moved-a-little": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Changes</td><td>Net</td></tr><tr><td>Cash</td><td>100</td><td><span style=\"position:relative;top:-0.5pt\">(1)</span></td><td>99</td></tr></table>",
+  "markdown": [
+   "| Item | Changes | Changes | Net |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "q2b-same-size-named": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Changes</td><td>Net</td></tr><tr><td><span style=\"font-size:10pt\">Cash</span></td><td><span style=\"font-size:10pt\">100</span></td><td><span style=\"font-size:10pt;position:relative;top:-1pt\">(1)</span></td><td><span style=\"font-size:10pt\">99</span></td></tr></table>",
+  "markdown": [
+   "| Item | Changes | Changes | Net |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "q4-mark-over-two-rows": {
+  "html": "<table><tr><td>Item</td><td>Sales</td><td></td></tr><tr><td>East</td><td>100</td><td rowspan=\"2\" style=\"vertical-align:bottom\"><sup id=\"n\">(1)</sup></td></tr><tr><td>West</td><td aria-describedby=\"n\">200</td></tr></table>",
+  "markdown": [
+   "| Item | Sales |  |",
+   "| --- | --- | --- |",
+   "| East | 100 | (1) |",
+   "| West | 200 |  |"
+  ]
+ },
+ "q7-number-without-prefix": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Changes</td><td>Net</td></tr><tr><td>Cash</td><td>100</td><td><span style=\"position:relative;top:-1pt\">(<nonfraction sign=\"-\">1</nonfraction>)</span></td><td>99</td></tr></table>",
+  "markdown": [
+   "| Item | Changes | Changes | Net |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
+ },
+ "q7b-raised-number-without-prefix": {
+  "html": "<table><tr><td>Item</td><td colspan=\"2\">Changes</td><td>Net</td></tr><tr><td><span>Cash</span></td><td><span>100</span></td><td><sup>(<nonfraction sign=\"-\">1</nonfraction>)</sup></td><td><span>99</span></td></tr></table>",
+  "markdown": [
+   "| Item | Changes | Changes | Net |",
+   "| --- | --- | --- | --- |",
+   "| Cash | 100 | (1) | 99 |"
+  ]
  }
 }
