@@ -15,17 +15,24 @@ from bs4.element import (
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import lru_cache
+from itertools import takewhile
 from typing import Callable, List, Literal, Optional, Sequence, cast
 from urllib.parse import urljoin
 
 from sec2md.positioned_layout import ABSOLUTE_RE, is_line_fragment, space_between
 from sec2md.quality import _normalized_numbers, normalize_numeric_token
+from sec2md import table_roles
 from sec2md.table_roles import (
     CURRENCY_MARKERS,
     CURRENCY_PATTERN,
     STRIKE_MARKER,
     ZERO_WIDTH_CHARACTERS,
     OriginCell,
+    is_complete_number,
+    is_currency_marker,
+    is_nil_value,
+    is_period_text,
+    is_year_like,
     row_roles,
     visible_text,
 )
@@ -91,6 +98,17 @@ _SEPARATE_STYLE = re.compile(
     r"|(?:padding|margin)-(?:left|right)\s*:\s*\d*\.?\d*[1-9]",
     re.I,
 )
+# The smaller type of a note mark, in percent of the text around it (_is_raised).
+_SMALLER_SIZE = re.compile(r"[1-9]?\d(?:\.\d+)?%")
+# Small type: note marks are set in 75% or 85% of the type around them, or, where a filing
+# gives both sizes, in three quarters of it at most ("5.25pt" beside "7pt").
+_SMALL_PERCENT = 85
+_SMALL_SHARE = 0.8
+_TYPE_SIZE = re.compile(r"(\d+\.?\d*|\.\d+)(pt|px)")
+_IMPORTANT = re.compile(r"\s*!\s*important\s*$")
+_LENGTH = re.compile(r"([-+]?)(\d+\.?\d*|\.\d+)(?:p[xtc]|r?em|ex|ch|in|[cm]m)?")
+_BLOCK_TAGS = {"p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6"}
+NOTE_MARK = re.compile(r"\(\d{1,2}\)")
 # Struck-through text: a blacklined deletion ("84</font><font>86", 84 struck, 86 inserted).
 _STRIKE_TAGS = {"s", "strike", "del"}
 _STRIKE_STYLE = re.compile(r"text-decoration(?:-line)?\s*:[^;]*line-through", re.I)
@@ -438,6 +456,202 @@ def extract_cell_text(td: Tag, *, base_url: str | None = None) -> str:
     return text
 
 
+def _style(tag: Tag) -> dict[str, str]:
+    """A tag's own style as it takes effect: the last value, unless one is "!important"."""
+
+    style: dict[str, str] = {}
+    important: set[str] = set()
+    for declaration in str(tag.get("style") or "").lower().split(";"):
+        name, _, value = (part.strip() for part in declaration.partition(":"))
+        if _IMPORTANT.search(value):
+            important.add(name)
+        elif name in important:
+            continue
+        style[name] = _IMPORTANT.sub("", value)
+    return style
+
+
+def _direction(length: str) -> int | None:
+    """-1, 0 or 1 for a CSS length below, at or above zero; None for anything else."""
+
+    match = _LENGTH.fullmatch(length)
+    if not match:
+        return None
+    return 0 if not float(match[2]) else -1 if match[1] == "-" else 1
+
+
+def _moves_text(tag: Tag) -> int | None:
+    """1 where a tag raises its text above the line, 0 where it leaves it, None if in doubt.
+
+    A relative move and "vertical-align" count only with an effect: "vertical-align" moves
+    inline text, not a block. "vertical-align:top" raises inline text in smaller type. A tag
+    that lowers its text or takes it off the line is in doubt.
+    """
+
+    style = _style(tag)
+    position = style.get("position", "static")
+    if position not in ("static", "relative") or style.keys() & {"float", "transform", "translate"}:
+        return None
+    moved = 0
+    if position == "relative":
+        top = -(_direction(style["top"]) or 0) if "top" in style else 0
+        if top < 0 or style.get("top", "auto") != "auto" and _direction(style["top"]) is None:
+            return None
+        if not top and _direction(style.get("bottom", "0")) != 0:
+            return None
+        moved = top
+    if style.get("display", "block" if tag.name in _BLOCK_TAGS else "inline") != "inline":
+        return moved
+    alignment = style.get("vertical-align", {"sup": "super", "sub": "sub"}.get(tag.name, "baseline"))
+    if alignment == "super" or (
+        alignment in ("top", "text-top")
+        and (
+            tag.name == "sup"
+            or "display" in style
+            and bool(_SMALLER_SIZE.fullmatch(style.get("font-size", "")))
+        )
+    ):
+        return 1
+    if tag.name == "sup" and _direction(alignment) == 1:
+        return 1
+    if alignment in ("baseline", "top", "text-top") or _direction(alignment) == 0:
+        return moved
+    return None
+
+
+def _is_raised(cell: Tag) -> bool:
+    """Whether all visible text of a cell is raised above the line, and nothing lowers it."""
+
+    found = False
+    for string in cell.find_all(string=True):
+        if isinstance(string, _NON_TEXT_STRINGS) or not visible_text(str(string)):
+            continue
+        moves: list[int | None] = []
+        for tag in string.parents:
+            if tag is cell:
+                break
+            moves.append(_moves_text(tag))
+        if None in moves or 1 not in moves:
+            return False
+        found = True
+    return found
+
+
+def _type_size(string: NavigableString) -> float | None:
+    """The type size of a text in points, None if in doubt; 12 where nothing sets one."""
+
+    root: Tag | None = None
+    classes = False
+    for root in string.parents:
+        style = _style(root)
+        if "font-size" in style:
+            size = _TYPE_SIZE.fullmatch(style["font-size"])
+            return float(size[1]) * (0.75 if size[2] == "px" else 1) if size else None
+        if _sets_other_size(root):
+            return None
+        classes = classes or bool(root.get("class"))
+    # A class or a stylesheet may set the size too.
+    return None if classes or root is None or root.find("style") else 12
+
+
+def _sets_other_size(tag: Tag) -> bool:
+    """Whether a tag sets a type size in a way that is not read: "font:9pt Arial", <small>."""
+
+    return (
+        "font" in _style(tag)
+        or tag.name in ("small", "big")
+        or tag.name == "font" and bool(tag.get("size"))
+    )
+
+
+def _is_in_small_type(cell: Tag, row: Tag) -> bool:
+    """Whether all text of a cell is set clearly smaller than the text on the line in its row.
+
+    A <sup> without a size of its own is smaller. Text moved up in the size of its row is a
+    number that is set a little higher, not a note mark.
+    """
+
+    def visible(within: Tag) -> list[NavigableString]:
+        return [
+            string for string in within.find_all(string=True)
+            if not isinstance(string, _NON_TEXT_STRINGS) and visible_text(str(string))
+        ]
+
+    def moved(string: NavigableString, within: Tag) -> bool:
+        return any(_moves_text(tag) == 1 for tag in takewhile(lambda tag: tag is not within, string.parents))
+
+    others = [
+        _type_size(string)
+        for other in row.find_all(["td", "th"], recursive=False)
+        if other is not cell
+        for string in visible(other)
+        if not moved(string, other)
+    ]
+    for string in visible(cell):
+        own = next(
+            (
+                tag for tag in takewhile(lambda tag: tag is not cell, string.parents)
+                if tag.name == "sup" or "font-size" in _style(tag) or _sets_other_size(tag)
+            ),
+            None,
+        )
+        if own is None:
+            return False
+        size = _style(own).get("font-size")
+        if size is None:
+            if _sets_other_size(own):
+                return False
+            continue
+        if size.endswith("%"):
+            # A row that is set in such a share as a whole says nothing, so no size may be in doubt.
+            if None in others or not _SMALLER_SIZE.fullmatch(size) or float(size[:-1]) > _SMALL_PERCENT:
+                return False
+            continue
+        points = _type_size(string)
+        if points is None or not others or any(
+            other is None or points > other * _SMALL_SHARE for other in others
+        ):
+            return False
+    return True
+
+
+def _is_xbrl_number(tag: Tag) -> bool:
+    return tag.name.lower() in ("ix:nonfraction", "ix:fraction", "nonfraction", "fraction")
+
+
+def is_note_mark(td: Tag, text: str) -> bool:
+    """Whether a cell holds one raised note mark, "(1)", and nothing else.
+
+    Only raised and smaller type tells the mark from a loss of 1. It tells nothing where
+    another text of the row is raised as a whole too: then the row is set that way. A number
+    tagged as XBRL data is an amount.
+    """
+
+    if not NOTE_MARK.fullmatch(visible_text(text)):
+        return False
+    if td.find(_is_xbrl_number) or td.find_parent(_is_xbrl_number):
+        return False
+    row = td.find_parent("tr")
+    if row is None or not _is_raised(td) or not _is_in_small_type(td, row):
+        return False
+    return not any(
+        _is_raised(other) and not NOTE_MARK.fullmatch("".join(visible_text(other.get_text()).split()))
+        for other in row.find_all(["td", "th"], recursive=False)
+        if other is not td
+    )
+
+
+def joined_note_marks(table: Tag) -> set[int]:
+    """The ids of the cells whose note mark the table's layout joins to the figure before it."""
+
+    if not any(
+        is_note_mark(cell, "".join(visible_text(cell.get_text()).split()))
+        for cell in table.find_all(["td", "th"])
+    ):
+        return set()
+    return TableParser(table).joined_marks
+
+
 def _escape_table_pipes(text: str) -> str:
     """Escape visible, unescaped pipes without changing Markdown link URLs."""
 
@@ -623,6 +837,7 @@ class Cell:
     colspan: int = 1
     header: bool = False  # a th element (R0's explicit header rows)
     node: Optional[Tag] = field(default=None, repr=False, compare=False)
+    note_mark: bool = field(default=False, repr=False, compare=False)  # one raised "(1)"
 
     def __bool__(self) -> bool:
         return bool(self.text.strip())
@@ -647,6 +862,60 @@ class GridCell:
 
     def __repr__(self) -> str:
         return f"GridCell(cell={self.cell!r}, is_spanning={self.is_spanning})"
+
+
+# An amount, not the number of a note: digits with a separator, a "%" or a currency sign, three
+# digits, or a length of time.
+_AMOUNT = re.compile(
+    rf"\d[.,]\d|\d{{3}}|\d\)?\s*%|{CURRENCY_PATTERN}\W*\d|\d\s*(?:years?|months?|days?)\b", re.I
+)
+# A number no label holds: behind a currency, in groups of three, or with a decimal.
+_NO_LABEL_NUMBER = re.compile(rf"{CURRENCY_PATTERN}\s*\d|\d,\d{{3}}(?!\d)|\d\.\d", re.I)
+_LENGTH_OF_TIME = re.compile(
+    r"\d+(?:\.\d+)?(?:\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)?\s*(?:years?|months?|days?)", re.I
+)
+# Type or a link that sets a text apart from the line, as a reference to a note is set.
+_REFERENCE_STYLE = re.compile(
+    r"vertical-align\s*:\s*(?:super|text-top|top|\+?\d*\.?\d*[1-9])|position\s*:\s*relative", re.I
+)
+_NOTE_NUMBER = re.compile(r"\W*notes?\W*\d+\W*", re.I)
+# Words that stand in place of a figure, so they are no label over a column.
+_NO_LABEL = re.compile(r"n\W*/?\W*(?:a|m)\W*|nil|none|notes?\W*\d+\W*|\W*\w\W*", re.I)
+
+
+def _is_amount(text: str) -> bool:
+    """Whether a text is one amount or range of amounts, and not possibly a note's number."""
+
+    text = visible_text(text)
+    return bool(
+        _AMOUNT.search(text) and (is_complete_number(text) or _LENGTH_OF_TIME.fullmatch(text))
+    )
+
+
+def _text_on_the_line(cell: Cell) -> str:
+    """The text of a cell without what is raised or linked, which may refer to a note.
+
+    "US$<sup>(1)</sup>" is a currency label and no amount of 1; a cell that holds only
+    "<sup>(101)</sup>" or a linked "10.1" has no amount either.
+    """
+
+    if cell.node is None:
+        return visible_text(cell.text)
+    texts: list[str] = []
+    for string in cell.node.find_all(string=True):
+        if isinstance(string, _NON_TEXT_STRINGS):
+            continue
+        for tag in string.parents:
+            if tag is cell.node:
+                texts.append(str(string))
+                break
+            if (
+                tag.name == "sup"
+                or (tag.name == "a" and tag.get("href"))
+                or _REFERENCE_STYLE.search(str(tag.get("style") or ""))
+            ):
+                break
+    return " ".join(visible_text("".join(texts)).split())
 
 
 @dataclass(frozen=True)
@@ -732,6 +1001,8 @@ class TableParser:
         # or th, kept empty when every cell is grid-hidden) is no longer a row. Such a table
         # is never a list table, and its grid is sized by placement.
         self._folds_a_table_outside_cells = False
+        # The ids of the source cells whose note mark joined a figure (_join_note_marks).
+        self.joined_marks: set[int] = set()
 
         self.cells = self._extract_cells()
         self.grid = self._create_grid()
@@ -781,7 +1052,8 @@ class TableParser:
                 rowspan = self._safe_parse_int(td.get('rowspan'))
                 colspan = self._safe_parse_int(td.get('colspan'))
                 row.append(Cell(text=text, rowspan=rowspan, colspan=colspan,
-                                header=td.name == "th", node=td))
+                                header=td.name == "th", node=td,
+                                note_mark=is_note_mark(td, text)))
             if row:
                 rows.append(row)
         if outside_cells:
@@ -833,6 +1105,8 @@ class TableParser:
         self.source_grid: List[List[Optional[GridCell]]] = []
         self.roles = row_roles([])
         self.columns: list[OutputColumn] = []
+        # The first source column of each cell and the one behind it, empty columns included.
+        self._places: dict[int, tuple[int, int]] = {}
         if not self.cells:
             return []
 
@@ -856,6 +1130,7 @@ class TableParser:
                     break
 
                 grid[i][col] = GridCell(cell)
+                self._places[id(cell)] = (col, col + cell.colspan)
 
                 for r in range(cell.rowspan):
                     for c in range(cell.colspan):
@@ -872,7 +1147,159 @@ class TableParser:
         self.columns = self._merge_grid(
             self.source_grid, self.roles.header_rows, policy=EXTENDED
         )
+        self.columns = self._join_note_marks(self.source_grid, self.roles, self.columns)
         return self._output_grid()
+
+    def _join_note_marks(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        roles: table_roles.RowRoles,
+        columns: Sequence[OutputColumn],
+    ) -> list[OutputColumn]:
+        """Merge each column of raised note marks into the column of figures on its left.
+
+        This comes after every heading and column is settled, so a mark changes none of
+        them. A column is merged whole or stays as it is (_holds_only_notes).
+        """
+
+        joined: list[OutputColumn] = []
+        for column in columns:
+            slots = joined and self._slots_with_notes(grid, roles, joined[-1], column)
+            if slots:
+                figures = joined[-1]
+                self.joined_marks.update(
+                    id(cell.node) for slot in column.slots for cell in slot.cells if cell.note_mark
+                )
+                joined[-1] = OutputColumn(
+                    figures.owners + column.owners, figures.markers + column.markers, slots
+                )
+            else:
+                joined.append(column)
+        return joined
+
+    def _slots_with_notes(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        roles: table_roles.RowRoles,
+        figures: OutputColumn,
+        column: OutputColumn,
+    ) -> list[BodySlot] | None:
+        """The figures with the notes of the next column behind them; None if it has more to it.
+
+        Each text of the column must be a raised mark behind a complete figure, with no "%"
+        or ")" still to come, or the plain ")" or "%" that completes the figure. A mark in
+        place of a figure, a date, words or a figure in any row show that the column has a use
+        of its own. So does a heading that does not stand over the figures too, or a cell that
+        reaches under such a heading (_stands_behind) or into a column with other texts.
+        Without any heading nothing tells a column of notes from one.
+        """
+
+        if roles.label_column in figures.owners or not any(
+            visible_text(cell.text)
+            for row in roles.header_rows
+            for cell in self._header_cells(grid, figures.owners, row)
+        ):
+            return None
+        if not all(
+            _contains_cells(
+                self._header_cells(grid, figures.owners, row),
+                self._header_cells(grid, column.owners, row),
+            )
+            for row in roles.header_rows
+        ):
+            return None
+        own = {*figures.owners, *figures.markers, *column.owners, *column.markers}
+        others = {
+            index
+            for index in range(len(grid[0]))
+            if index not in own
+            and any(
+                slots[index] is not None and slots[index].cell.text.strip()
+                for row, slots in enumerate(grid)
+                if row not in roles.header_rows
+            )
+        }
+        slots: list[BodySlot] = []
+        marked = False
+        for row, (figure, added) in enumerate(zip(figures.slots, column.slots)):
+            if not added.text:
+                slots.append(figure)
+                continue
+            if not figure.cells or figure.cells[0].note_mark:
+                return None
+            if any(cell.rowspan != 1 for cell in added.cells):
+                return None  # it stands beside several rows, and nothing tells which is meant
+            if not self._stands_behind(
+                grid, roles.header_rows, row, figure.cells, added.cells, others
+            ):
+                return None
+            if len(added.cells) == 1 and added.cells[0].note_mark:
+                if not table_roles.is_complete_number(figure.text) or self._figure_goes_on(
+                    grid[row], added
+                ):
+                    return None
+                text = f"{figure.text} {added.text}"
+                marked = True
+            elif visible_text(added.text) == added.text and added.text in (")", "%", ")%"):
+                text = self._join_structural_text([], figure.text, [added.text], policy=EXTENDED)
+                if not table_roles.is_complete_number(text):
+                    return None
+            else:
+                return None
+            slots.append(BodySlot(text, figure.cells + added.cells))
+        return slots if marked else None
+
+    def _stands_behind(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        row: int,
+        figure: Sequence[Cell],
+        added: Sequence[Cell],
+        others: set[int],
+    ) -> bool:
+        """Whether cells follow a figure in its row and stand under none but its headings.
+
+        No other text may stand between them, also none that reaches down from a row above.
+        A mark may start beside a heading, or beside the figures of the next column, and reach
+        that far: then it stands for a value there. The others are the columns with such texts.
+        """
+
+        def covers(cells: Sequence[Cell]) -> list[int]:
+            return [
+                index
+                for index, slot in enumerate(grid[row])
+                if slot is not None and any(slot.cell is cell for cell in cells)
+            ]
+
+        mine, theirs = covers(figure), covers(added)
+        if not mine or not theirs or mine[-1] >= theirs[0] or others & {*theirs}:
+            return False
+        between = (grid[row][index] for index in range(mine[-1] + 1, theirs[0]))
+        if any(slot is not None and slot.cell.text.strip() for slot in between):
+            return False
+        return all(
+            _contains_cells(
+                self._header_cells(grid, mine, header), self._header_cells(grid, theirs, header)
+            )
+            for header in header_rows
+        )
+
+    @staticmethod
+    def _figure_goes_on(row: Sequence[Optional[GridCell]], mark: BodySlot) -> bool:
+        """Whether a "%" or ")" still open for the figure follows a mark and further marks."""
+
+        at = max(
+            index for index, slot in enumerate(row)
+            if slot is not None and slot.cell is mark.cells[0]
+        )
+        following = next(
+            (s for s in row[at + 1 :] if s is not None and s and not s.cell.note_mark), None
+        )
+        return (
+            following is not None
+            and _marker_class(following.text.strip(), policy=EXTENDED) in _CLOSE_SIDE
+        )
 
     def _should_merge_cells(
         self,
@@ -1341,8 +1768,9 @@ class TableParser:
         column: OutputColumn,
         *,
         policy: StructuralPolicy,
+        by_width: bool = False,
     ) -> bool:
-        """R2: may column merge into the group on its left?"""
+        """R2: may column merge into the group on its left? by_width adds the width exception."""
 
         header = set(header_rows)
         body_rows = [row for row in range(len(grid)) if row not in header]
@@ -1365,7 +1793,240 @@ class TableParser:
             for row in header_rows
         ):
             return True
-        return self._marker_exception(grid, header_rows, body_rows, group, column, policy=policy)
+        if self._marker_exception(grid, header_rows, body_rows, group, column, policy=policy):
+            return True
+        return by_width and self._figures_reach_heading(
+            grid, header_rows, body_rows, group, column
+        )
+
+    @staticmethod
+    def _covered(row: Sequence[Optional[GridCell]], cell: Cell) -> list[int]:
+        """The source columns a cell covers in one row, by identity."""
+
+        return [
+            index for index, slot in enumerate(row) if slot is not None and slot.cell is cell
+        ]
+
+    def _figures_reach_heading(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        body_rows: Sequence[int],
+        group: OutputColumn,
+        column: OutputColumn,
+    ) -> bool:
+        """R2's width exception: the group's figures stand under the column's heading.
+
+        A filing may start a heading in a later source column than its figure ("0.75 – 0.83"
+        in columns 4 to 6 under "2025" in column 6). The group must hold amounts and nothing
+        else (_AMOUNT: a lone "1" may be the number of a note, and so may a raised or linked
+        number), each in a cell of the same place and width that ends where the heading ends:
+        a figure in another cell may have a column of its own. The column must have every
+        heading the group has and no text of its own: a rate on a line of its own is no amount
+        of the year whose amounts stand in the next lines. For the same reason a heading the
+        group gains must not head any other text, unless a lower heading already spans both.
+        A group holding R0's label column never qualifies.
+        """
+
+        if self._label_column(grid, policy=EXTENDED) in group.owners:
+            return False
+        reaching = False
+        spans: set[tuple[int, int]] = set()
+        for row in body_rows:
+            mine = group.slots[row]
+            if column.slots[row].text:
+                return False
+            if not mine.text:
+                continue
+            in_place = sorted(mine.cells, key=lambda cell: self._places[id(cell)])
+            pieces = [_text_on_the_line(cell) for cell in in_place]
+            if not all(pieces):
+                return False
+            on_the_line = "".join(pieces)
+            reached = [
+                cell for cell in mine.cells if column.owners[0] in self._covered(grid[row], cell)
+            ]
+            if not reached:
+                return False
+            spans.add(self._places[id(reached[0])])
+            text = visible_text(mine.text)
+            # "(<a>1.2</a>)" is an amount only through its link; its brackets prove nothing. Only
+            # a note behind the whole amount may be raised or linked.
+            if _is_amount(text) != _is_amount(on_the_line) or not "".join(text.split()).startswith(
+                "".join(on_the_line.split())
+            ):
+                return False
+            if _is_amount(text):
+                reaching = True
+            elif not all(
+                is_complete_number(value) or is_nil_value(value) or is_currency_marker(value)
+                for value in (text, on_the_line)
+            ):
+                return False
+        if not reaching or len(spans) > 1:
+            return False
+        lowest = next(
+            filter(
+                None,
+                (self._header_cells(grid, column.owners, row) for row in reversed(header_rows)),
+            ),
+            [],
+        )
+        if {self._places[id(cell)][1] for cell in lowest} != {end for _, end in spans}:
+            return False
+
+        shared = False  # whether a heading below the current header row spans just these two
+        for row in reversed(header_rows):
+            left = self._header_cells(grid, group.owners, row)
+            right = self._header_cells(grid, column.owners, row)
+            if not _contains_cells(right, left):
+                return False
+            gained = [cell for cell in right if not _contains_cells(left, [cell])]
+            if not shared and any(
+                self._heads_other_text(grid, body_rows, cell, group, column) for cell in gained
+            ):
+                return False
+            shared = shared or any(
+                _contains_cells(left, [cell])
+                and not self._heads_other_text(grid, body_rows, cell, group, column)
+                for cell in right
+            )
+        return True
+
+    def _heads_other_text(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        body_rows: Sequence[int],
+        heading: Cell,
+        group: OutputColumn,
+        column: OutputColumn,
+    ) -> bool:
+        """Whether a heading covers a body cell outside the group and the column, in any row."""
+
+        taken = {*group.owners, *group.markers, *column.owners, *column.markers}
+        covered = {
+            index
+            for row in range(len(grid))
+            for index in self._covered(grid[row], heading)
+            if index not in taken
+        }
+        return any(
+            grid[row][index] is not None and grid[row][index].cell.text.strip()
+            for row in body_rows
+            for index in covered
+        )
+
+    def _belongs_to_the_right(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        group: OutputColumn,
+        column: OutputColumn,
+        following: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether merging column into the group would cut a label off from its figures.
+
+        A label above the first figures that reaches over the next columns ("US$ (1)" over the
+        column its figures start in) belongs with them when they all merge with its column. It is
+        cut off when they no longer merge once the column has joined the group. A column
+        that holds the end of the group's own value (a "%", or the number behind a currency
+        mark) still joins it, and so does anything beside R0's label column.
+        """
+
+        header = set(header_rows)
+        body_rows = [row for row in range(len(grid)) if row not in header]
+        if self._label_column(grid, policy=policy) in group.owners:
+            return False
+        for row in body_rows:
+            mine, theirs = group.slots[row].text, column.slots[row].text
+            if mine and theirs and (
+                _marker_class(theirs, policy=policy) is not None
+                or self.is_footnote(theirs)
+                or self._numeric_token(f"{mine} {theirs}", policy=policy) is not None
+            ):
+                return False
+        for row in self._label_rows(grid, body_rows, policy=policy):
+            for cell in column.slots[row].cells:
+                if not visible_text(cell.text)[:1].isalpha():
+                    continue
+                last = self._covered(grid[row], cell)[-1]
+                reached = [other for other in following if other.owners[0] <= last]
+                if reached and self._merges_through(
+                    grid, header_rows, column, reached, policy=policy
+                ) and not self._merges_through(
+                    grid, header_rows, self._merged_column(group, column), reached, policy=policy
+                ):
+                    return True
+        return False
+
+    def _label_rows(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        body_rows: Sequence[int],
+        *,
+        policy: StructuralPolicy,
+    ) -> list[int]:
+        """The body rows above the first figure outside R0's label column."""
+
+        label_column = self._label_column(grid, policy=policy)
+        rows: list[int] = []
+        for row in body_rows:
+            for index, slot in enumerate(grid[row]):
+                if slot is None or index == label_column or not slot.text.strip():
+                    continue
+                if self._may_be_figure(slot.cell, policy=policy):
+                    return rows
+            rows.append(row)
+        return rows
+
+    def _is_figure(self, text: str, *, policy: StructuralPolicy) -> bool:
+        """Whether a text is a figure or its beginning, or holds an amount ("USD 1,000 (a)")."""
+
+        return (
+            text[:1].isdigit()
+            or self._is_numeric_fragment(text, policy=policy)
+            or is_complete_number(text)
+            or bool(_NO_LABEL_NUMBER.search(text))
+        )
+
+    def _may_be_figure(self, cell: Cell, *, policy: StructuralPolicy) -> bool:
+        """Whether a cell reads as a figure, raised type included; "US$" with a note does not."""
+
+        return self._is_figure(
+            visible_text(cell.text), policy=policy
+        ) and not is_currency_marker(_text_on_the_line(cell))
+
+    def _holds_figures(
+        self, column: OutputColumn, rows: Sequence[int], *, policy: StructuralPolicy
+    ) -> bool:
+        """Whether a column holds a figure on the line, and not only note marks, in some row."""
+
+        return any(
+            self._is_figure(_text_on_the_line(cell), policy=policy)
+            for row in rows
+            for cell in column.slots[row].cells
+        )
+
+    def _merges_through(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        group: OutputColumn,
+        columns: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether the columns merge into the group one after the other."""
+
+        for column in columns:
+            if not self._merge_allowed(
+                grid, header_rows, group, column, policy=policy, by_width=True
+            ):
+                return False
+            group = self._merged_column(group, column)
+        return True
 
     def _marker_exception(
         self,
@@ -1429,17 +2090,249 @@ class TableParser:
         *,
         policy: StructuralPolicy,
     ) -> list[OutputColumn]:
-        """The careful marker merge, then the left-to-right legacy merge under R1 and R2."""
+        """The careful marker merge, then the left-to-right legacy merge under R1 and R2.
+
+        The merge by where cells stand over each other counts only when it is proved for the
+        whole table (_proved_by_place). Otherwise the table is laid out without it.
+        """
 
         if not grid or not grid[0]:
             return []
+        columns = self._structural_columns(grid, header_rows, policy=policy)
+        plain = self._merge_columns(grid, header_rows, columns, policy=policy)
+        by_width = self._merge_columns(grid, header_rows, columns, policy=policy, by_width=True)
+        if self._proved_by_place(grid, header_rows, plain, by_width, policy=policy):
+            return by_width
+        return plain
+
+    def _merge_columns(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        columns: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+        by_width: bool = False,
+    ) -> list[OutputColumn]:
+        """Merge the columns from left to right, with or without the rules on width."""
+
         merged: list[OutputColumn] = []
-        for column in self._structural_columns(grid, header_rows, policy=policy):
-            if merged and self._merge_allowed(grid, header_rows, merged[-1], column, policy=policy):
+        for index, column in enumerate(columns):
+            if (
+                merged
+                and self._merge_allowed(
+                    grid, header_rows, merged[-1], column, policy=policy, by_width=by_width
+                )
+                and not (
+                    by_width
+                    and self._belongs_to_the_right(
+                        grid, header_rows, merged[-1], column, columns[index + 1 :], policy=policy
+                    )
+                )
+            ):
                 merged[-1] = self._merged_column(merged[-1], column)
             else:
                 merged.append(column)
         return merged
+
+    def _proved_by_place(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        header_rows: Sequence[int],
+        plain: Sequence[OutputColumn],
+        by_width: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether the merge by width only puts figures under the headings they stand under.
+
+        Checked for every body cell against the plain merge, in rows of labels too. A heading
+        it gains must stand over it and be no amount (a row of figures taken for a heading).
+        A heading it loses must not stand over it, and must give way to another that does: a
+        heading of the header rows, or a label of a proved row of labels (_heading_labels),
+        which never takes the place of a period or of the only heading. The texts of a slot
+        stay together, and only a proved row of labels splits a column that held text. A
+        column whose figures gain a heading must be filled in the same rows as the other
+        columns (_filled_alike).
+        """
+
+        if [column.owners for column in plain] == [column.owners for column in by_width]:
+            return True
+        header = set(header_rows)
+        body_rows = [row for row in range(len(grid)) if row not in header]
+        labels = self._heading_labels(grid, body_rows, by_width, policy=policy)
+
+        def headings(column: OutputColumn) -> list[Cell]:
+            return [
+                cell for row in header_rows for cell in self._header_cells(grid, column.owners, row)
+            ]
+
+        above = [headings(column) for column in by_width]
+        # Of two equal headings over a column one is written (_split_headers), and "~~2025~~"
+        # counts as equal to "2025": no merged column may hold two such headings.
+        kept = [column.owners for column in plain]
+        if any(
+            cell.text != other.text and _header_key(cell.text) == _header_key(other.text)
+            for column, cells in zip(by_width, above)
+            if column.owners not in kept
+            for at, cell in enumerate(cells)
+            for other in cells[at + 1 :]
+        ):
+            return False
+        gaining: set[int] = set()
+        place = {
+            (row, id(cell)): index
+            for index, column in enumerate(by_width)
+            for row in body_rows
+            for cell in column.slots[row].cells
+        }
+        for column in plain:
+            old = headings(column)
+            split: set[int] = set()
+            for row in body_rows:
+                cells = column.slots[row].cells
+                # The labels of one slot may part; the pieces of a figure stay together.
+                for part in [(cell,) for cell in cells] if row in labels else [cells]:
+                    if not part:
+                        continue
+                    places = {place.get((row, id(cell))) for cell in part}
+                    index = places.pop()
+                    if places or index is None:
+                        return False
+                    new = by_width[index].slots[row].cells
+                    if row in labels:
+                        if not _contains_cells(cells, new):
+                            return False
+                    elif not self._same_or_rejoined(part, new):
+                        return False
+                    else:
+                        split.add(index)
+                    under = {at for cell in part for at in self._covered(grid[row], cell)}
+
+                    def stands_over(heading: Cell, rows: Sequence[int]) -> bool:
+                        return any(under & {*self._covered(grid[r], heading)} for r in rows)
+
+                    gained = [cell for cell in above[index] if not _contains_cells(old, [cell])]
+                    lost = [cell for cell in old if not _contains_cells(above[index], [cell])]
+                    if any(
+                        _is_amount(cell.text) or not stands_over(cell, header_rows)
+                        for cell in gained
+                    ) or any(stands_over(cell, header_rows) for cell in lost):
+                        return False
+                    if gained:
+                        gaining.add(index)
+                    if lost and not gained and row not in labels and (
+                        not above[index]
+                        or any(is_year_like(cell.text) or is_period_text(cell.text) for cell in lost)
+                        or not any(
+                            stands_over(cell, [label]) and not _NOTE_NUMBER.fullmatch(cell.text)
+                            for label in labels
+                            for cell in by_width[index].slots[label].cells
+                        )
+                    ):
+                        return False
+            if len(split) > 1 and not any(
+                self._labels_differ(grid, [by_width[index] for index in split], row)
+                for row in labels
+            ):
+                return False
+        rows = [row for row in body_rows if row not in labels]
+        return all(self._filled_alike(grid, rows, by_width, index, policy=policy) for index in gaining)
+
+    def _filled_alike(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        rows: Sequence[int],
+        columns: Sequence[OutputColumn],
+        index: int,
+        *,
+        policy: StructuralPolicy,
+    ) -> bool:
+        """Whether a column is filled in just the rows that fill each other column.
+
+        A figure alone on its line, beside empty columns that other lines fill, is a rate, a
+        share, a length of time or the number of a note rather than an amount of its year.
+        Without another filled column, or with one line only, nothing tells the two apart.
+        """
+
+        label_column = self._label_column(grid, policy=policy)
+
+        def filled(column: OutputColumn) -> list[int]:
+            return [row for row in rows if column.slots[row].text]
+
+        others = [
+            filled(column)
+            for at, column in enumerate(columns)
+            if at != index and label_column not in column.owners and filled(column)
+        ]
+        mine = filled(columns[index])
+        return len(mine) > 1 and bool(others) and all(other == mine for other in others)
+
+    def _labels_differ(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        columns: Sequence[OutputColumn],
+        row: int,
+    ) -> bool:
+        """Whether no label of the row stands over two of the columns."""
+
+        over = [self._header_cells(grid, column.owners, row) for column in columns]
+        return not any(
+            _contains_cells(others, [cell])
+            for index, cells in enumerate(over)
+            for others in over[index + 1 :]
+            for cell in cells
+        )
+
+    @staticmethod
+    def _same_or_rejoined(cells: Sequence[Cell], slot: Sequence[Cell]) -> bool:
+        """Whether a slot holds just these cells, or a currency sign and the figure behind it."""
+
+        if len(slot) == len(cells):
+            return True
+        texts = [visible_text(cell.text) for cell in slot]
+        return (
+            len(texts) == 2
+            and is_currency_marker(texts[0])
+            and (is_complete_number(texts[1]) or is_nil_value(texts[1]))
+        )
+
+    def _heading_labels(
+        self,
+        grid: List[List[Optional[GridCell]]],
+        body_rows: Sequence[int],
+        columns: Sequence[OutputColumn],
+        *,
+        policy: StructuralPolicy,
+    ) -> list[int]:
+        """The body rows that are proved to hold headings: a label over every column of figures.
+
+        The row stands above the first figure, and each column that holds a figure further
+        down has a label of its own there. "N/A", a dash, the number of a note or an amount
+        is none.
+        """
+
+        label_column = self._label_column(grid, policy=policy)
+        rows: list[int] = []
+        for row in self._label_rows(grid, body_rows, policy=policy):
+            over = [
+                self._header_cells(grid, column.owners, row)
+                for column in columns
+                if label_column not in column.owners
+                and self._holds_figures(
+                    column, [below for below in body_rows if below > row], policy=policy
+                )
+            ]
+            if any(self._may_be_figure(cell, policy=policy) for cells in over for cell in cells):
+                continue
+            texts = [" ".join(visible_text(cell.text) for cell in cells) for cells in over]
+            if len(texts) > 1 and all(
+                text == "%"
+                or (any(map(str.isalpha, text)) and not _NO_LABEL.fullmatch(text))
+                for text in texts
+            ):
+                rows.append(row)
+        return rows
 
     def column_header_cells(self, index: int) -> list[list[Cell]]:
         """Per header-zone row, the distinct header cells of an output column's owners."""

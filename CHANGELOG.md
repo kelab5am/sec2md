@@ -2,6 +2,50 @@
 
 ## 0.1.22+rcq.4 (unreleased, pending review)
 
+- Table columns are merged by where cells stand over each other, not only by where they start.
+  - A filing often starts a heading and its figure in different source columns; a browser
+    still shows them over each other, because one of the cells is wide. The column merge
+    saw a body cell only in its first column. Microsoft's 10-K table of option assumptions
+    gave `$ 0.75 – 0.83` no heading and moved every year one figure to the right. In its
+    10-Q, six-month revenue stood under a bare `2022`, beside an empty column headed
+    `Six Months Ended December 31, — 2022`.
+  - A heading now joins the amounts that reach it, when nothing else stands under it, all
+    the amounts stand in the same place and end where the heading ends, and their column is
+    filled in the same lines as every other column. A rate, a share, a length of time or the
+    number of a note on a line of its own is no amount of the year beside it, and neither is
+    a raised or linked number, also when its brackets stand outside the link.
+  - A label above the first figures that starts before its figures stays with them. In
+    Alibaba's results, `US$ (1)` joined the `RMB` column, so the US dollar amounts stood
+    under `YoY % Change`; in TSMC's parent-only report, `Total Amount` joined a column that
+    held only the bracket of a note.
+  - The new layout counts only when it is proved for the whole table: every heading a figure
+    gains stands over it, and every heading it loses does not and gives way to one that does.
+    Rows of labels are checked too. Otherwise the table is written as before. The number of
+    a note, `N/A`, a dash or an amount (`USD 1,000`, `USD 1,000 (a)`) is no label and proves
+    nothing. A struck heading beside the same text (`~~2025~~`, `2025`) is never merged away.
+
+- A raised note mark in a cell of its own follows the figure on its left.
+  - Alibaba's results give a segment loss as `(7,663)` with a raised `(3)` in the next cell.
+    The mark stood in a column of its own, where nothing told it from a loss of 3. It now
+    reads `(7,663) (3)`.
+  - Only type that is really raised, and clearly smaller than the other type of its row,
+    makes a cell a mark: `<sup>`, `vertical-align:super`, a relative move up
+    (`position:relative;top:-3.5pt`), or TSMC's smaller inline type aligned to the top of
+    the line. `!important`, a move of zero and a tag that lowers the text again count as in
+    a browser. `(3)` in normal type, also when it is moved up a little, tagged as an XBRL
+    number (with or without the `ix:` prefix), or set in the same type as another text of
+    its row stays a figure.
+  - The marks join after every heading and column is settled, so they change none of them. A
+    column of marks joins whole or not at all: each mark must stand behind a complete figure,
+    and the column may hold nothing else but the `%` or `)` of a figure on its left. It stays
+    where it has a heading, a date, a price or words of its own, and in a table without
+    headings: in Apple's share repurchases, `(2)` stands in place of the price. The same
+    holds when the cell of the mark reaches under a heading its figure lacks, or into the next
+    column or beside several rows, and when another figure stands between the two. Links and
+    strikethrough stay.
+  - The table completeness check reads a mark that joined as a note mark, so a joined `(2)` is
+    not reported as a lost value of -2. Any other `(2)` is read there as before.
+
 - Struck-through text renders as GFM strikethrough when it holds a letter or digit.
   - Blacklined credit agreements show an amendment as a struck deletion directly followed
     by an underlined insertion, with no whitespace between them. Joined as the source

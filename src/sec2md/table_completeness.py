@@ -20,7 +20,13 @@ from bs4.element import Comment, Declaration, Doctype, ProcessingInstruction
 from sec2md.chunker.blocks import is_separator_row
 from sec2md.positioned_layout import is_absolute, is_line_fragment, space_between
 from sec2md.quality import _MARKDOWN_LINK_RE, _is_hidden_tag, _normalized_numbers
-from sec2md.table_parser import STRIKE_MARKER, has_descendant, is_struck, marks_struck_text
+from sec2md.table_parser import (
+    STRIKE_MARKER,
+    has_descendant,
+    is_struck,
+    joined_note_marks,
+    marks_struck_text,
+)
 from sec2md.xlsx_tables import _header_count, _hidden as _grid_hidden, _visible_text
 
 _BLOCK = {"p", "div", "br", "li", "tr", "table", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"}
@@ -64,11 +70,15 @@ _COMPATIBLE = {
     # A footnote in a cell holding only a close marker or "%" (")%<sup>(3)</sup>") renders
     # after the merged number ("(14)% (3)") or, unmerged, on its own (spec 2026-10-24 D7.4).
     "close_marker": ("text_cell", "numeric_cell", "header_line", "text_rendering"),
+    # A raised "(1)" that the layout joins renders behind the figure on its left
+    # ("(7,663) (1)"). Any other "(1)" in a cell of its own is read as before: as a value.
+    "note_mark": ("text_cell", "numeric_cell", "header_line", "text_rendering"),
     "standalone_marker": ("numeric_cell", "header_line", "text_rendering"),
     "value_numeric": ("numeric_cell", "header_line", "text_rendering"),
     "value_text": ("text_cell", "numeric_cell", "header_line", "text_rendering"),
 }
-_CLAIM_ORDER = ("reference", "marker", "close_marker", "standalone_marker", "value_numeric", "value_text")
+_CLAIM_ORDER = ("reference", "marker", "close_marker", "note_mark", "standalone_marker",
+                "value_numeric", "value_text")
 
 
 # --- text and tokens ---------------------------------------------------------------
@@ -219,12 +229,15 @@ def _walk(node: Tag, hidden: set[int], out: list, marker: bool, struck: bool = F
             out.extend(pieces)
 
 
-def cell_text(cell: Tag, hidden: set[int]) -> tuple[str, str]:
+def cell_text(cell: Tag, hidden: set[int], note_marks: set[int] | frozenset[int] = frozenset()) -> tuple[str, str]:
     """(value text, footnote-marker text) of one cell, built from its visible DOM."""
     pieces: list = []
     _walk(cell, hidden, pieces, False)
     value = _SPACES.sub(" ", "".join(" " if m else t for t, m in pieces)).strip()
     marks = _SPACES.sub(" ", " ".join(t for t, m in pieces if m)).strip()
+    if id(cell) in note_marks:
+        # One raised "(1)", also when its type or its brackets come in several pieces.
+        return "", _SPACES.sub("", "".join(t for t, _ in pieces))
     return value, marks
 
 
@@ -653,7 +666,9 @@ def check_tables(soup, table_outputs: Mapping[int, str], table_pages: Mapping[in
         rows = [row for row in all_rows if id(row.tr) not in hidden]
         own_rows = [row for row in rows if row.own]
         own_index = {id(row.tr): i for i, row in enumerate(own_rows)}
-        texts_by_row = [[cell_text(c, hidden) for c in _direct_cells(row.tr) if id(c) not in hidden] for row in rows]
+        note_marks = joined_note_marks(table)
+        cells_by_row = [[c for c in _direct_cells(row.tr) if id(c) not in hidden] for row in rows]
+        texts_by_row = [[cell_text(c, hidden, note_marks) for c in cells] for cells in cells_by_row]
         raw = table_outputs.get(id(table), "")
 
         # The header-alignment check covers every unit, pairing rows by check 1's keys. The
@@ -679,7 +694,7 @@ def check_tables(soup, table_outputs: Mapping[int, str], table_pages: Mapping[in
         # Header rows are never data rows (check 2) and label value findings "header".
         header_rows = placed_header_rows(placement())
         row_occurrences, source_rows, total = [], [], 0
-        for row, texts in zip(rows, texts_by_row):
+        for row, cells, texts in zip(rows, cells_by_row, texts_by_row):
             row_index = own_index[id(row.tr)] if row.own else -1
             row_role = "header" if row.own and row_index < header_rows else (None if row.own else "nested")
             values = merge_split_negatives([v for v, _ in texts])
@@ -691,11 +706,13 @@ def check_tables(soup, table_outputs: Mapping[int, str], table_pages: Mapping[in
                 for token, kind in classify_cell(text, signature_row):
                     occurrences[(token, "reference" if exhibit_index else kind, role)] += 1
                     row_tokens.append(token)
-            for value, marks in texts:
+            for cell, (value, marks) in zip(cells, texts):
                 if _ALPHANUMERIC.search(value):
                     marker_kind = "marker"
                 elif _CLOSE.match(value.strip()) or value.strip() == "%":
                     marker_kind = "close_marker"
+                elif id(cell) in note_marks:
+                    marker_kind = "note_mark"
                 else:
                     marker_kind = "standalone_marker"
                 for token in numbers(marks.replace("(", " (").replace(")", ") ")):
