@@ -772,6 +772,8 @@ class GridCell:
 _AMOUNT = re.compile(
     rf"\d[.,]\d|\d{{3}}|\d\)?\s*%|{CURRENCY_PATTERN}\W*\d|\d\s*(?:years?|months?|days?)\b", re.I
 )
+# A number no label holds: behind a currency, in groups of three, or with a decimal.
+_NO_LABEL_NUMBER = re.compile(rf"{CURRENCY_PATTERN}\s*\d|\d,\d{{3}}(?!\d)|\d\.\d", re.I)
 _LENGTH_OF_TIME = re.compile(
     r"\d+(?:\.\d+)?(?:\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)?\s*(?:years?|months?|days?)", re.I
 )
@@ -1732,8 +1734,11 @@ class TableParser:
                 return False
             if not mine.text:
                 continue
-            if not all(map(_text_on_the_line, mine.cells)):
+            in_place = sorted(mine.cells, key=lambda cell: self._places[id(cell)])
+            pieces = [_text_on_the_line(cell) for cell in in_place]
+            if not all(pieces):
                 return False
+            on_the_line = "".join(pieces)
             reached = [
                 cell for cell in mine.cells if column.owners[0] in self._covered(grid[row], cell)
             ]
@@ -1741,9 +1746,18 @@ class TableParser:
                 return False
             spans.add(self._places[id(reached[0])])
             text = visible_text(mine.text)
+            # "(<a>1.2</a>)" is an amount only through its link; its brackets prove nothing. Only
+            # a note behind the whole amount may be raised or linked.
+            if _is_amount(text) != _is_amount(on_the_line) or not "".join(text.split()).startswith(
+                "".join(on_the_line.split())
+            ):
+                return False
             if _is_amount(text):
                 reaching = True
-            elif not (is_complete_number(text) or is_nil_value(text) or is_currency_marker(text)):
+            elif not all(
+                is_complete_number(value) or is_nil_value(value) or is_currency_marker(value)
+                for value in (text, on_the_line)
+            ):
                 return False
         if not reaching or len(spans) > 1:
             return False
@@ -1864,9 +1878,14 @@ class TableParser:
         return rows
 
     def _is_figure(self, text: str, *, policy: StructuralPolicy) -> bool:
-        """Whether a text is a figure or its beginning."""
+        """Whether a text is a figure or its beginning, or holds an amount ("USD 1,000 (a)")."""
 
-        return text[:1].isdigit() or self._is_numeric_fragment(text, policy=policy)
+        return (
+            text[:1].isdigit()
+            or self._is_numeric_fragment(text, policy=policy)
+            or is_complete_number(text)
+            or bool(_NO_LABEL_NUMBER.search(text))
+        )
 
     def _may_be_figure(self, cell: Cell, *, policy: StructuralPolicy) -> bool:
         """Whether a cell reads as a figure, raised type included; "US$" with a note does not."""
@@ -2045,6 +2064,17 @@ class TableParser:
             ]
 
         above = [headings(column) for column in by_width]
+        # Of two equal headings over a column one is written (_split_headers), and "~~2025~~"
+        # counts as equal to "2025": no merged column may hold two such headings.
+        kept = [column.owners for column in plain]
+        if any(
+            cell.text != other.text and _header_key(cell.text) == _header_key(other.text)
+            for column, cells in zip(by_width, above)
+            if column.owners not in kept
+            for at, cell in enumerate(cells)
+            for other in cells[at + 1 :]
+        ):
+            return False
         gaining: set[int] = set()
         place = {
             (row, id(cell)): index

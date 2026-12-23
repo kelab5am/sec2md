@@ -13,7 +13,7 @@
     the amounts stand in the same place and end where the heading ends, and their column is
     filled in the same lines as every other column. A rate, a share, a length of time or the
     number of a note on a line of its own is no amount of the year beside it, and neither is
-    a raised or linked number.
+    a raised or linked number, also when its brackets stand outside the link.
   - A label above the first figures that starts before its figures stays with them. In
     Alibaba's results, `US$ (1)` joined the `RMB` column, so the US dollar amounts stood
     under `YoY % Change`; in TSMC's parent-only report, `Total Amount` joined a column that
@@ -21,7 +21,8 @@
   - The new layout counts only when it is proved for the whole table: every heading a figure
     gains stands over it, and every heading it loses does not and gives way to one that does.
     Rows of labels are checked too. Otherwise the table is written as before. The number of
-    a note, `N/A`, a dash or an amount (`USD 1,000`) is no label and proves nothing.
+    a note, `N/A`, a dash or an amount (`USD 1,000`, `USD 1,000 (a)`) is no label and proves
+    nothing. A struck heading beside the same text (`~~2025~~`, `2025`) is never merged away.
 
 - A raised note mark in a cell of its own follows the figure on its left.
   - Alibaba's results give a segment loss as `(7,663)` with a raised `(3)` in the next cell.

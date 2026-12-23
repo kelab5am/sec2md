@@ -421,3 +421,50 @@ def test_a_figure_that_ends_before_the_heading_ends_does_not_take_it():
         _row((1, "Total"), 5, (1, "")),
     )
     assert dict(zip(lines[1], lines[0]))["4.25%"] == ""
+
+
+@pytest.mark.parametrize("amount", [
+    "USD 1,000 (a)", "USD 1,000 (a)(b)", "USD 1,000 *", "US$ 5 (a)", "approx. USD 1,000",
+    "USD 1,000<sup>(a)</sup>", "(USD 1,000) (a)", "NTD 1,000 (a)", "Approximately 1,000", "NTD 2.5 (a)",
+])
+def test_an_amount_with_a_currency_and_a_note_keeps_its_year(amount):
+    lines = _lines(
+        _row((1, "Item"), (1, "2025"), 2, (1, "2024"), (1, "2023")),
+        _row((1, "Par"), 1, (2, amount), (1, amount), (1, amount)),
+        _row((1, "Issued"), (1, "—"), 1, (1, "<sup>(1)</sup>"), (1, "110"), (1, "180")),
+    )
+    assert lines[1][1] and dict(zip(lines[0], lines[1]))["2025"] == lines[1][1]
+
+
+@pytest.mark.parametrize("reference", [
+    '(<a href="#n">{}</a>)', '[<a href="#n">{}</a>]', '<a href="#n">{}</a> (a)', '<a href="#n">{}</a> (1)',
+    "(<sup>{}</sup>)", '(<span style="vertical-align:super">{}</span>)',
+])
+@pytest.mark.parametrize("numbers", [("1.2", "1.3"), ("101", "102")])
+def test_a_reference_with_its_brackets_outside_takes_no_year(reference, numbers):
+    lines = _lines(
+        _row((1, "Item"), 1, (1, "2025"), (1, "2024")),
+        _row((1, "Debt"), (2, reference.format(numbers[0])), (1, "900")),
+        _row((1, "Loans"), (2, reference.format(numbers[1])), (1, "800")),
+    )
+    assert [dict(zip(lines[0], line))["2025"] for line in lines[1:]] == ["", ""]
+
+
+def test_a_range_of_references_with_one_link_takes_no_year():
+    lines = _lines(
+        _row((1, "Item"), 1, (1, "2025"), (1, "2024")),
+        _row((1, "Debt"), (2, '<a href="#n1">101</a> – 102'), (1, "900")),
+        _row((1, "Loans"), (2, '<a href="#n3">103</a> – 104'), (1, "800")),
+    )
+    assert [dict(zip(lines[0], line))["2025"] for line in lines[1:]] == ["", ""]
+
+
+@pytest.mark.parametrize("old", ["<s>2025</s>", "<strike>2025</strike>", '<span style="text-decoration:line-through">2025</span>'])
+def test_a_struck_heading_is_kept_beside_the_same_text(old):
+    lines = _lines(
+        _row((1, "Item"), 1, (1, "2025"), (1, "2024")),
+        _row(1, (2, old), 1),
+        _row((1, "Sales"), (2, "100"), (1, "50")),
+        _row((1, "Costs"), (2, "200"), (1, "60")),
+    )
+    assert lines[0] == ["Item", "~~2025~~", "2025", "2024"]
